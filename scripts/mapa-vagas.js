@@ -25,7 +25,9 @@
 
   const ZOOM_MINIMO_PARA_BUSCAR = 11;
   const LIMITE_DE_PINOS = 200;
-  const RAIO_PADRAO = 1000; // metros
+  const RAIO_PADRAO = 500; // metros
+  const RAIO_MINIMO = 50;
+  const RAIO_MAXIMO = 3000;
   const CATEGORIAS = {
     particular: { nome: "Particular", letra: "P" },
     zona_azul: { nome: "Zona Azul", letra: "Z" },
@@ -105,7 +107,7 @@
   }
 
   function formatarRaio(metros) {
-    return metros < 1000 ? metros + " m" : (metros / 1000) + " km";
+    return metros < 1000 ? metros + " m" : (metros / 1000).toLocaleString("pt-BR") + " km";
   }
 
   function formatarPreco(valor) {
@@ -746,22 +748,67 @@
       .catch(function () { /* sem nome, tudo bem */ });
   });
 
-  // Escolha do raio
+  // Escolha do raio: 100 m, 200 m, 500 m, 1 km ou "Personalizar"
+  const painelPersonalizado = document.getElementById("raioPersonalizado");
+  const deslizante = document.getElementById("raioDeslizante");
+  const campoNumero = document.getElementById("raioNumero");
+  let esperaRaio = null;
+
+  function marcarBotaoRaio(botaoAtivo) {
+    botoesRaio.forEach(function (b) {
+      const ativo = b === botaoAtivo;
+      b.classList.toggle("ativo", ativo);
+      b.setAttribute("aria-checked", ativo ? "true" : "false");
+    });
+  }
+
+  function aplicarRaio(novoRaio) {
+    raio = novoRaio;
+    if (destino) {
+      desenharDestinoERaio();
+      agendarBusca();
+    }
+  }
+
   botoesRaio.forEach(function (botao) {
     botao.addEventListener("click", function () {
-      raio = Number(botao.dataset.raio);
-      botoesRaio.forEach(function (b) {
-        const ativo = b === botao;
-        b.classList.toggle("ativo", ativo);
-        b.setAttribute("aria-checked", ativo ? "true" : "false");
-      });
-      if (destino) {
-        desenharDestinoERaio();
-        agendarBusca();
-      } else {
-        mostrarToast("Agora escolha o destino: busque um endereço ou toque no mapa.");
+      marcarBotaoRaio(botao);
+
+      if (botao.dataset.raio === "personalizado") {
+        painelPersonalizado.hidden = false;
+        deslizante.value = raio;
+        campoNumero.value = raio;
+        campoNumero.focus();
+        botao.textContent = "Personalizar: " + formatarRaio(raio);
+        return;
       }
+
+      painelPersonalizado.hidden = true;
+      document.getElementById("raioPersonalizadoBotao").textContent = "Personalizar";
+      aplicarRaio(Number(botao.dataset.raio));
+      if (!destino) mostrarToast("Agora escolha o destino: busque um endereço ou toque no mapa.");
     });
+  });
+
+  // Mexer no controle deslizante ou digitar o número: atualiza na hora o
+  // texto e o círculo, e só busca de novo quando a pessoa para de mexer.
+  function usarRaioPersonalizado(valor, origem) {
+    let metros = Math.round(Number(valor) / 10) * 10;
+    if (isNaN(metros)) return;
+    metros = Math.min(RAIO_MAXIMO, Math.max(RAIO_MINIMO, metros));
+
+    if (origem !== deslizante) deslizante.value = metros;
+    if (origem !== campoNumero) campoNumero.value = metros;
+    document.getElementById("raioPersonalizadoBotao").textContent = "Personalizar: " + formatarRaio(metros);
+
+    clearTimeout(esperaRaio);
+    esperaRaio = setTimeout(function () { aplicarRaio(metros); }, 400);
+  }
+
+  deslizante.addEventListener("input", function () { usarRaioPersonalizado(deslizante.value, deslizante); });
+  campoNumero.addEventListener("change", function () { usarRaioPersonalizado(campoNumero.value, null); });
+  campoNumero.addEventListener("keydown", function (e) {
+    if (e.key === "Enter") usarRaioPersonalizado(campoNumero.value, null);
   });
 
   // Filtro por categoria

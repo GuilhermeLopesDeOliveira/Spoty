@@ -104,10 +104,21 @@
         <!-- Distância máxima até o destino -->
         <div class="raio-escolha" role="radiogroup" aria-label="Distância máxima do destino">
           <span>Até</span>
-          <button type="button" role="radio" aria-checked="false" data-raio="500">500 m</button>
-          <button type="button" role="radio" aria-checked="true" data-raio="1000" class="ativo">1 km</button>
-          <button type="button" role="radio" aria-checked="false" data-raio="2000">2 km</button>
-          <button type="button" role="radio" aria-checked="false" data-raio="5000">5 km</button>
+          <button type="button" role="radio" aria-checked="false" data-raio="100">100 m</button>
+          <button type="button" role="radio" aria-checked="false" data-raio="200">200 m</button>
+          <button type="button" role="radio" aria-checked="true" data-raio="500" class="ativo">500 m</button>
+          <button type="button" role="radio" aria-checked="false" data-raio="1000">1 km</button>
+          <button type="button" role="radio" aria-checked="false" data-raio="personalizado" id="raioPersonalizadoBotao">Personalizar</button>
+        </div>
+
+        <!-- Distância personalizada (aparece ao tocar em "Personalizar") -->
+        <div class="raio-personalizado" id="raioPersonalizado" hidden>
+          <label for="raioDeslizante">Distância máxima</label>
+          <input type="range" id="raioDeslizante" min="50" max="3000" step="50" value="500">
+          <div class="raio-numero">
+            <input type="number" id="raioNumero" min="50" max="3000" step="50" value="500" inputmode="numeric" aria-label="Distância em metros">
+            <span>m</span>
+          </div>
         </div>
 
         <div class="map" id="mapaReal"></div>

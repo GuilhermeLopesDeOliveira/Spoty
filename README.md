@@ -9,7 +9,7 @@ O projeto está em estado de MVP (*Minimum Viable Product*, ou Produto Mínimo V
 ## Funcionalidades
 
 ### Para o motorista
-- **Busca por destino:** escolha para onde vai (busca de endereço, toque no mapa ou "Usar minha localização") e a distância máxima (500 m, 1 km, 2 km ou 5 km). Um círculo mostra a área da busca no mapa.
+- **Busca por destino:** escolha para onde vai (busca de endereço, toque no mapa ou "Usar minha localização") e a distância máxima (100 m, 200 m, 500 m, 1 km ou um valor personalizado de 50 m a 3 km). Um círculo mostra a área da busca no mapa.
 - **Três tipos de vaga**, com cor própria e filtros: **Particular** (amarelo), **Zona Azul** (azul) e **Gratuita** (verde).
 - **Lista de resultados** ordenada pela distância até o destino, com endereço, preço, horário, vagas livres (quando houver) e a fonte do dado.
 - **Mapa de vagas:** sem destino escolhido, o mapa mostra os estacionamentos do Spoty da área visível, com o número de vagas livres.

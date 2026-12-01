@@ -2589,3 +2589,55 @@ BUSCA POR DESTINO
 .resultados-tentar:hover {
   background: #FFF0C2;
 }
+
+/* Distância personalizada */
+.raio-personalizado {
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  align-items: center;
+  gap: 12px;
+  margin: -2px 4px 12px;
+  padding-right: 14px;
+  padding: 10px 12px;
+  border-radius: var(--radius-s);
+  background: var(--paper-50);
+  border: 1px solid var(--line);
+}
+.raio-personalizado[hidden] {
+  display: none;
+}
+.raio-personalizado label {
+  font-size: .8rem;
+  font-weight: 600;
+  color: var(--ink-600);
+}
+.raio-personalizado input[type="range"] {
+  width: 100%;
+  accent-color: var(--ink-900);
+}
+.raio-numero {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+.raio-numero input {
+  width: 64px;
+  padding: 6px 8px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  font: 600 .85rem var(--font-body);
+  color: var(--ink-900);
+  text-align: right;
+}
+.raio-numero span {
+  font-size: .8rem;
+  color: var(--ink-400);
+}
+@media (max-width: 420px) {
+  .raio-personalizado {
+    grid-template-columns: 1fr auto;
+  }
+  .raio-personalizado label {
+    grid-column: 1 / -1;
+  }
+}
