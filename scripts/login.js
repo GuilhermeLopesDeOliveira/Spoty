@@ -88,7 +88,7 @@ if (loginForm) {
 // ESQUECI MINHA SENHA
 // ==========================================
 // Envia um e-mail com um link. Ao clicar nele, a pessoa entra na conta
-// e cai na tela "Editar informações", onde pode criar uma senha nova.
+// e cai na tela "Criar nova senha" (nova-senha.html).
 // (No Supabase, o endereço do site precisa estar em
 // Authentication > URL Configuration > Redirect URLs.)
 
@@ -106,7 +106,7 @@ if (botaoEsqueci) {
 
     botaoEsqueci.disabled = true;
 
-    const destino = new URL("editar-informacoes.html", window.location.href).href;
+    const destino = new URL("nova-senha.html", window.location.href).href;
     const { error } = await supabaseClient.auth.resetPasswordForEmail(email, {
       redirectTo: destino
     });
