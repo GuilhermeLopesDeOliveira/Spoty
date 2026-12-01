@@ -23,7 +23,7 @@
 
   // false = só aparecem depoimentos REAIS (escritos por usuários cadastrados).
   // true  = completa com depoimentos de exemplo (útil só para testar o visual).
-  const USAR_EXEMPLOS = true;
+  const USAR_EXEMPLOS = false;
 
   // Usado só quando USAR_EXEMPLOS = true: mínimo de cards no carrossel
   const MINIMO_DE_CARDS = 6;

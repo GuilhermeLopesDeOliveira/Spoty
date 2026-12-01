@@ -9,7 +9,6 @@ const donoForm = document.getElementById("donoForm");
 const documentoInput = document.getElementById("documento");
 const documentoRotulo = document.getElementById("documentoRotulo");
 const nomeEstabelecimentoInput = document.getElementById("nomeEstabelecimento");
-const toast = document.getElementById("toast");
 
 let usuarioId = null;
 
@@ -237,50 +236,3 @@ if (donoForm) {
     }, 1200);
   });
 }
-
-// ==========================================
-// MENSAGEM (TOAST)
-// ==========================================
-
-function mostrarToast(mensagem) {
-  if (!toast) {
-    alert(mensagem);
-    return;
-  }
-
-  toast.textContent = mensagem;
-  toast.classList.add("show");
-
-  setTimeout(function () {
-    toast.classList.remove("show");
-  }, 3000);
-}
-
-// ==========================================
-// TRANSIÇÃO ENTRE PÁGINAS
-// ==========================================
-
-const pageTransition = document.querySelector(".page-transition");
-
-function transicaoPagina(event, destino) {
-  event.preventDefault();
-
-  if (!pageTransition) {
-    window.location.href = destino;
-    return;
-  }
-
-  pageTransition.classList.add("active");
-
-  setTimeout(function () {
-    window.location.href = destino;
-  }, 420);
-}
-
-window.addEventListener("pageshow", function () {
-  if (pageTransition) {
-    requestAnimationFrame(function () {
-      pageTransition.classList.remove("active");
-    });
-  }
-});

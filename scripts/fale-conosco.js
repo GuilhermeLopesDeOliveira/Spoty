@@ -1,8 +1,11 @@
+// ==========================================
+// SPOTY - FALE CONOSCO
+// ==========================================
+
 const contatoForm = document.getElementById("contatoForm");
-const toast = document.getElementById("toast");
 
 if (contatoForm) {
-  contatoForm.addEventListener("submit", function (event) {
+  contatoForm.addEventListener("submit", async function (event) {
     event.preventDefault();
 
     const nome = document.getElementById("nomeContato").value.trim();
@@ -24,28 +27,30 @@ if (contatoForm) {
       return;
     }
 
-    // Envio simulado
-    console.log("Mensagem de contato enviada!");
-    console.log("Nome:", nome);
-    console.log("E-mail:", email);
-    console.log("Mensagem:", mensagem);
+    if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) {
+      mostrarToast("Digite um e-mail válido.");
+      return;
+    }
+
+    const botaoEnviar = contatoForm.querySelector("button[type='submit']");
+    if (botaoEnviar) botaoEnviar.disabled = true;
+
+    // Antes o envio era só simulado (console.log). Agora a mensagem é
+    // gravada na tabela "contatos" e aparece no painel do Supabase.
+    const { error } = await supabaseClient
+      .from("contatos")
+      .insert({ nome: nome, email: email, mensagem: mensagem });
+
+    if (botaoEnviar) botaoEnviar.disabled = false;
+
+    if (error) {
+      console.error("Erro ao enviar contato:", error);
+      mostrarToast("Não foi possível enviar agora. Tente novamente em instantes.");
+      return;
+    }
 
     mostrarToast(`Mensagem enviada! Em breve entraremos em contato, ${nome}.`);
 
     contatoForm.reset();
   });
-}
-
-function mostrarToast(mensagem) {
-  if (!toast) {
-    alert(mensagem);
-    return;
-  }
-
-  toast.textContent = mensagem;
-  toast.classList.add("show");
-
-  setTimeout(function () {
-    toast.classList.remove("show");
-  }, 3000);
 }

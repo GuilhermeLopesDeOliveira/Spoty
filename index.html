@@ -9,7 +9,6 @@
   <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
 </head>
 <body>
-  <!-- Se a tela continuar branca após a troca de caminhos, remova a classe 'active' da div abaixo para testar -->
   <div class="page-transition" aria-hidden="true"></div>
 
   <header class="header">
@@ -63,8 +62,8 @@
         <span class="eyebrow">Estacione com inteligência</span>
         <h1>Encontre vagas livres <span>em segundos</span></h1>
         <p>
-          O Spoty mostra estacionamentos e vagas na rua perto de você.
-          Economize tempo, combustível e estresse.
+          O Spoty mostra estacionamentos perto de você e quantas vagas
+          cada um tem livres agora. Economize tempo, combustível e estresse.
         </p>
 
         <div class="search-box" id="vagas">
@@ -78,14 +77,15 @@
 
         <div class="benefits">
           <span>✓ Gratuito para usar</span>
-          <span>✓ Pagamento digital</span>
-          <span>✓ Vagas em tempo real</span>
+          <span>✓ Vagas informadas pelos estacionamentos</span>
+          <span>✓ Rota até a vaga</span>
         </div>
       </div>
 
       <div class="hero-card">
         <div class="map-top">
           <span>Vagas próximas</span>
+          <b id="contadorVagas" aria-live="polite">Carregando mapa...</b>
         </div>
         <div class="map" id="mapaReal"></div>
       </div>
@@ -95,7 +95,7 @@
       <div class="depoimentos-heading">
         <span class="eyebrow">Depoimentos</span>
         <h2>O que dizem nossos usuários</h2>
-        <p>Milhares de motoristas já usam o Spoty para estacionar com mais tranquilidade todos os dias.</p>
+        <p>Opiniões de quem já usou o Spoty. Use também e conte como foi.</p>
       </div>
 
       <!-- Carrossel: os cards são criados pelo depoimentos.js -->
@@ -158,13 +158,13 @@
         </div>
         <div>
           <span>02</span>
-          <h3>Escolha e reserve</h3>
-          <p>Compare preços, distância e avaliações. Reserve com um toque ou vá direto à vaga de rua.</p>
+          <h3>Compare as opções</h3>
+          <p>Toque no pino para ver vagas livres, preço por hora, horário de funcionamento e quando a informação foi atualizada.</p>
         </div>
         <div>
           <span>03</span>
-          <h3>Pague pelo app</h3>
-          <p>Use cartão de crédito, PIX ou saldo Spoty e acompanhe tudo direto no celular.</p>
+          <h3>Vá até lá</h3>
+          <p>Use o botão "Como chegar" para abrir a rota no seu aplicativo de mapas favorito.</p>
         </div>
       </div>
     </section>
@@ -174,14 +174,6 @@
     <div>
       <a class="logo" href="#">Spoty</a>
       <p>A maneira mais fácil de encontrar, estacionar e gerenciar vagas no Brasil.</p>
-      <div class="app-badges">
-        <a href="https://apps.apple.com" aria-label="Baixar na App Store" target="_blank" rel="noopener">
-          <img src="imagens/badge-appstore.svg" alt="Download on the App Store">
-        </a>
-        <a href="https://play.google.com/store" aria-label="Disponível no Google Play" target="_blank" rel="noopener">
-          <img src="imagens/badge-googleplay.svg" alt="Get it on Google Play">
-        </a>
-      </div>
     </div>
     <div>
       <h4>Produto</h4>
@@ -203,10 +195,12 @@
 
   <div id="toast"></div>
 
+  <script src="scripts/comum.js"></script>
   <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
-  <script src="scripts/script.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script src="scripts/supabaseClient.js"></script>
+  <script src="scripts/script.js"></script>
+  <script src="scripts/mapa-vagas.js"></script>
   <script src="scripts/sessao.js"></script>
   <script src="scripts/depoimentos.js"></script>
 </body>

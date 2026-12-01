@@ -2,20 +2,6 @@ const cadastroForm = document.getElementById("cadastroForm");
 const senhaInput = document.getElementById("senha");
 const confirmarSenhaInput = document.getElementById("confirmarSenha");
 const telefoneInput = document.getElementById("telefone");
-const toast = document.getElementById("toast");
-
-// Mostrar ou ocultar uma senha (usada no campo "senha" e no "confirmarSenha")
-function alternarVisibilidadeSenha(idDoCampo, botao) {
-  const campo = document.getElementById(idDoCampo);
-
-  if (campo.type === "password") {
-    campo.type = "text";
-    botao.textContent = "Ocultar";
-  } else {
-    campo.type = "password";
-    botao.textContent = "Mostrar";
-  }
-}
 
 // Deixa a primeira letra de cada nome maiúscula
 // Ex.: "lucas silva PIRES" -> "Lucas Silva Pires"
@@ -139,14 +125,35 @@ if (cadastroForm) {
     const botaoEnviar = cadastroForm.querySelector(".cadastro-btn");
     if (botaoEnviar) botaoEnviar.disabled = true;
 
-    // 1) Cria o usuário no Supabase Auth (isso cuida de e-mail + senha)
-    // O tipo escolhido vai junto como "intenção" do usuário (options.data).
+    // 1) Confere se o nome de usuário está livre ANTES de criar a conta.
+    // (Antes, a conta era criada e só depois descobria-se que o usuário
+    // já existia, deixando uma conta "pela metade".)
+    const { data: usuarioLivre, error: erroUsuario } = await supabaseClient
+      .rpc("usuario_disponivel", { nome_usuario: usuario });
+
+    if (!erroUsuario && usuarioLivre === false) {
+      mostrarToast("Esse nome de usuário já está em uso.");
+      if (botaoEnviar) botaoEnviar.disabled = false;
+      return;
+    }
+
+    // 2) Cria o usuário no Supabase Auth (isso cuida de e-mail + senha).
+    // Nome, usuário e telefone vão junto em options.data e um gatilho no
+    // banco (supabase/schema.sql) cria a linha em "profiles" sozinho.
+    // Isso funciona mesmo quando o Supabase pede confirmação de e-mail,
+    // caso em que o navegador ainda não tem permissão para gravar no banco.
+    // O tipo escolhido vai junto como "intenção" do usuário.
     // Quem manda de verdade é a tabela "donos": só é dono quem tem uma linha lá.
     const { data, error } = await supabaseClient.auth.signUp({
       email: email,
       password: senha,
       options: {
-        data: { tipo_conta: tipoConta }
+        data: {
+          tipo_conta: tipoConta,
+          nome: nome,
+          usuario: usuario,
+          telefone: telefone
+        }
       }
     });
 
@@ -154,30 +161,11 @@ if (cadastroForm) {
       // Mensagens mais comuns, traduzidas
       if (error.message.includes("already registered")) {
         mostrarToast("Esse e-mail já possui uma conta. Faça login.");
-      } else {
-        mostrarToast("Não foi possível criar sua conta: " + error.message);
-      }
-      if (botaoEnviar) botaoEnviar.disabled = false;
-      return;
-    }
-
-    // 2) Salva os dados extras (nome, usuário, telefone) na tabela profiles
-    const novoUsuarioId = data.user.id;
-
-    const { error: erroPerfil } = await supabaseClient
-      .from("profiles")
-      .insert({
-        id: novoUsuarioId,
-        nome: nome,
-        usuario: usuario,
-        telefone: telefone
-      });
-
-    if (erroPerfil) {
-      if (erroPerfil.message.includes("duplicate") || erroPerfil.code === "23505") {
+      } else if (error.message.includes("Database error saving new user")) {
+        // O gatilho do banco recusou (ex.: usuário criado por outra pessoa agora mesmo)
         mostrarToast("Esse nome de usuário já está em uso.");
       } else {
-        mostrarToast("Sua conta foi criada, mas houve um erro ao salvar seus dados.");
+        mostrarToast("Não foi possível criar sua conta: " + error.message);
       }
       if (botaoEnviar) botaoEnviar.disabled = false;
       return;
@@ -207,48 +195,3 @@ if (cadastroForm) {
   });
 }
 
-// Mostrar mensagem
-function mostrarToast(mensagem) {
-  if (!toast) {
-    alert(mensagem);
-    return;
-  }
-
-  toast.textContent = mensagem;
-  toast.classList.add("show");
-
-  setTimeout(function () {
-    toast.classList.remove("show");
-  }, 3000);
-}
-
-// ==========================================
-// TRANSIÇÃO ENTRE PÁGINAS
-// ==========================================
-
-const pageTransition = document.querySelector(".page-transition");
-
-function transicaoPagina(event, destino) {
-  event.preventDefault();
-
-  if (!pageTransition) {
-    window.location.href = destino;
-    return;
-  }
-
-  pageTransition.classList.add("active");
-
-  setTimeout(function () {
-    window.location.href = destino;
-  }, 420);
-}
-
-// Remove a cortina assim que a página estiver visível
-// (inclui volta pelo botão do navegador, que não dispara DOMContentLoaded)
-window.addEventListener("pageshow", function () {
-  if (pageTransition) {
-    requestAnimationFrame(function () {
-      pageTransition.classList.remove("active");
-    });
-  }
-});

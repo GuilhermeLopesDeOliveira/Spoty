@@ -674,25 +674,6 @@ footer p {
   max-width: 36ch;
   font-size: .92rem;
 }
-.app-badges {
-  display: flex;
-  gap: 10px;
-  margin-top: 22px;
-}
-.app-badges a {
-  display: block;
-  border-radius: 8px;
-  transition: transform .15s ease, opacity .15s ease;
-}
-.app-badges a:hover {
-  transform: translateY(-2px);
-  opacity: .9;
-}
-.app-badges img {
-  height: 40px;
-  width: 135px;
-  display: block;
-}
 footer h4 {
   font-family: var(--font-display);
   color: #fff;
@@ -1758,4 +1739,210 @@ CLIENTE E DONO (escolha do tipo de conta, selo, painel)
   cursor: not-allowed;
   transform: none;
   filter: none;
+}
+
+/* =========================================================
+VAGAS NO MAPA (pinos e balões)
+========================================================= */
+.map-top b {
+  font-size: .8rem;
+  text-align: right;
+}
+.pino-vaga {
+  background: none;
+  border: none;
+}
+.pino-vaga span {
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  border-radius: 50% 50% 50% 0;
+  transform: rotate(-45deg);
+  border: 2px solid var(--paper-0);
+  box-shadow: 0 6px 14px -6px rgba(11, 30, 51, .55);
+  color: var(--paper-0);
+  font: 700 .8rem/1 var(--font-body);
+}
+.pino-livre span   { background: var(--green-500); }
+.pino-poucas span  { background: var(--yellow-600); }
+.pino-lotado span  { background: #D64545; }
+/* O número volta a ficar "em pé" dentro do pino girado */
+.pino-vaga b {
+  transform: rotate(45deg);
+  font-weight: 700;
+}
+
+.popup-vaga {
+  display: grid;
+  gap: 3px;
+  min-width: 190px;
+  font-family: var(--font-body);
+}
+.popup-vaga-nome {
+  font-size: .95rem;
+  color: var(--ink-900);
+}
+.popup-vaga-endereco,
+.popup-vaga-info {
+  color: var(--ink-600);
+  font-size: .8rem;
+}
+.popup-vaga-livres {
+  margin: 6px 0 2px;
+  font-weight: 700;
+}
+.popup-livre  { color: #1E9C5E; }
+.popup-poucas { color: var(--yellow-600); }
+.popup-lotado { color: #D64545; }
+.popup-vaga-atualizado {
+  margin-top: 4px;
+  color: var(--ink-400);
+  font-size: .72rem;
+}
+.popup-vaga-rota {
+  margin-top: 8px;
+  padding: 7px 12px;
+  border-radius: var(--radius-s);
+  background: var(--blue-500);
+  color: var(--paper-0) !important;
+  font-weight: 600;
+  text-align: center;
+  text-decoration: none;
+}
+.popup-vaga-rota:hover {
+  background: var(--blue-700);
+}
+
+/* =========================================================
+PAINEL DO DONO - ESTACIONAMENTOS
+========================================================= */
+.painel-card-topo {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 16px;
+}
+.painel-card-topo h2 {
+  margin-bottom: 0;
+}
+.estacionamento-form {
+  display: grid;
+  gap: 4px;
+  padding: 20px;
+  margin-bottom: 20px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-m);
+  background: var(--paper-50);
+}
+.estacionamento-form[hidden] {
+  display: none;
+}
+.form-linha {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  gap: 0 14px;
+}
+.est-cartao {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 12px 16px;
+  align-items: center;
+  padding: 16px 0;
+  border-top: 1px solid var(--line);
+}
+.est-cartao:first-child {
+  border-top: none;
+}
+.est-pausado .est-info {
+  opacity: .55;
+}
+.est-info {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+.est-info strong {
+  color: var(--ink-900);
+}
+.est-info span,
+.est-info small {
+  color: var(--ink-600);
+  font-size: .85rem;
+  overflow-wrap: anywhere;
+}
+.est-info small {
+  color: var(--ink-400);
+}
+.est-vagas {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.est-botao {
+  width: 38px;
+  height: 38px;
+  border-radius: 50%;
+  border: 1px solid var(--line);
+  background: var(--paper-0);
+  color: var(--blue-700);
+  font-size: 1.2rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+.est-botao:hover:not(:disabled) {
+  border-color: var(--blue-500);
+}
+.est-botao:disabled {
+  opacity: .35;
+  cursor: not-allowed;
+}
+.est-valor {
+  min-width: 64px;
+  text-align: center;
+  font-weight: 700;
+  color: var(--ink-900);
+}
+.est-acoes {
+  grid-column: 1 / -1;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 16px;
+  font-size: .85rem;
+}
+.est-acoes a,
+.est-acoes button {
+  background: none;
+  border: none;
+  padding: 0;
+  color: var(--blue-500);
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+  text-decoration: none;
+}
+.est-acoes .est-excluir {
+  color: #D64545;
+}
+@media (max-width: 520px) {
+  .est-cartao {
+    grid-template-columns: 1fr;
+  }
+}
+
+/* Link "Esqueci minha senha" na tela de login */
+.link-esqueci {
+  margin-top: 8px;
+  padding: 0;
+  background: none;
+  border: none;
+  color: var(--blue-500);
+  font: inherit;
+  font-size: .85rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+.link-esqueci:hover {
+  text-decoration: underline;
 }

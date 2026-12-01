@@ -52,7 +52,7 @@
       <div class="section-heading">
         <span class="eyebrow">Painel do dono</span>
         <h1 id="painelTitulo">Seu painel</h1>
-        <p>Aqui você vai gerenciar seus estacionamentos no Spoty.</p>
+        <p>Cadastre seus estacionamentos e mantenha o número de vagas livres sempre atualizado.</p>
       </div>
 
       <div class="painel-grid">
@@ -76,10 +76,53 @@
         </div>
 
         <div class="painel-card">
-          <h2>Meus estabelecimentos</h2>
-          <div class="painel-vazio">
-            <p>Você ainda não cadastrou nenhum estacionamento.<br>Em breve esta área vai permitir cadastrar suas vagas e ver os pinos no mapa.</p>
-            <button type="button" class="btn-principal" disabled>Cadastrar estacionamento (em breve)</button>
+          <div class="painel-card-topo">
+            <h2>Meus estacionamentos</h2>
+            <button type="button" class="btn-principal" id="abrirNovoEstacionamento">+ Cadastrar</button>
+          </div>
+
+          <!-- Formulário de novo estacionamento (aparece ao clicar em "+ Cadastrar") -->
+          <form id="estacionamentoForm" class="estacionamento-form" hidden>
+            <div class="form-group">
+              <label for="estNome">Nome do estacionamento</label>
+              <input type="text" id="estNome" maxlength="80" placeholder="Ex.: Estacionamento Central" required>
+            </div>
+
+            <div class="form-group">
+              <label for="estEndereco">Endereço completo</label>
+              <input type="text" id="estEndereco" maxlength="200" placeholder="Rua, número, bairro, cidade" required>
+              <small>Usamos o endereço para colocar o pino no lugar certo do mapa.</small>
+            </div>
+
+            <div class="form-linha">
+              <div class="form-group">
+                <label for="estTotal">Total de vagas</label>
+                <input type="number" id="estTotal" min="1" max="5000" inputmode="numeric" required>
+              </div>
+              <div class="form-group">
+                <label for="estLivres">Livres agora</label>
+                <input type="number" id="estLivres" min="0" max="5000" inputmode="numeric" required>
+              </div>
+              <div class="form-group">
+                <label for="estPreco">Preço por hora (R$)</label>
+                <input type="number" id="estPreco" min="0" step="0.50" inputmode="decimal" placeholder="Ex.: 12,00">
+              </div>
+            </div>
+
+            <div class="form-group">
+              <label for="estHorario">Horário de funcionamento (opcional)</label>
+              <input type="text" id="estHorario" maxlength="80" placeholder="Ex.: Seg a sáb, 7h às 22h">
+            </div>
+
+            <div class="feedback-acoes">
+              <button type="submit" class="btn-principal" id="salvarEstacionamento">Salvar e mostrar no mapa</button>
+              <button type="button" class="btn-secundario" id="cancelarEstacionamento">Cancelar</button>
+            </div>
+          </form>
+
+          <!-- Lista montada pelo painel-dono.js -->
+          <div id="listaEstacionamentos" aria-live="polite">
+            <p class="painel-vazio">Carregando...</p>
           </div>
         </div>
 
@@ -89,6 +132,7 @@
 
   <div id="toast"></div>
 
+  <script src="../scripts/comum.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script src="../scripts/supabaseClient.js"></script>
   <script src="../scripts/sessao.js"></script>

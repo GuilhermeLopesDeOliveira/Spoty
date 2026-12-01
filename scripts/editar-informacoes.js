@@ -8,20 +8,6 @@ const usuarioEditar = document.getElementById("usuarioEditar");
 const emailEditar = document.getElementById("emailEditar");
 const telefoneEditar = document.getElementById("telefoneEditar");
 const senhaEditar = document.getElementById("senhaEditar");
-const toast = document.getElementById("toast");
-
-function pegarIniciais(nome) {
-  const partes = nome.trim().split(/\s+/);
-
-  if (partes.length === 1) {
-    return partes[0].substring(0, 2).toUpperCase();
-  }
-
-  const primeiraLetra = partes[0].charAt(0);
-  const ultimaLetra = partes[partes.length - 1].charAt(0);
-
-  return (primeiraLetra + ultimaLetra).toUpperCase();
-}
 
 // Deixa a primeira letra de cada nome maiúscula
 // Ex.: "lucas silva PIRES" -> "Lucas Silva Pires"
@@ -99,22 +85,6 @@ if (telefoneEditar) {
 
     telefoneEditar.value = valor;
   });
-}
-
-// ==========================================
-// MOSTRAR OU OCULTAR A SENHA
-// ==========================================
-
-function alternarVisibilidadeSenha(idDoCampo, botao) {
-  const campo = document.getElementById(idDoCampo);
-
-  if (campo.type === "password") {
-    campo.type = "text";
-    botao.textContent = "Ocultar";
-  } else {
-    campo.type = "password";
-    botao.textContent = "Mostrar";
-  }
 }
 
 // ==========================================
@@ -223,54 +193,7 @@ if (editarForm) {
     }
 
     setTimeout(function () {
-      window.location.href = "index.html";
+      window.location.href = "../index.html";
     }, 1200);
   });
 }
-
-// ==========================================
-// MENSAGEM (TOAST)
-// ==========================================
-
-function mostrarToast(mensagem) {
-  if (!toast) {
-    alert(mensagem);
-    return;
-  }
-
-  toast.textContent = mensagem;
-  toast.classList.add("show");
-
-  setTimeout(function () {
-    toast.classList.remove("show");
-  }, 3000);
-}
-
-// ==========================================
-// TRANSIÇÃO ENTRE PÁGINAS
-// ==========================================
-
-const pageTransition = document.querySelector(".page-transition");
-
-function transicaoPagina(event, destino) {
-  event.preventDefault();
-
-  if (!pageTransition) {
-    window.location.href = destino;
-    return;
-  }
-
-  pageTransition.classList.add("active");
-
-  setTimeout(function () {
-    window.location.href = destino;
-  }, 420);
-}
-
-window.addEventListener("pageshow", function () {
-  if (pageTransition) {
-    requestAnimationFrame(function () {
-      pageTransition.classList.remove("active");
-    });
-  }
-});

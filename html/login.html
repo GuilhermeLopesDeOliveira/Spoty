@@ -38,24 +38,24 @@
             <div class="beneficio">
               <span>✓</span>
               <div>
-                <strong>Suas vagas favoritas</strong>
-                <p>Salve os estacionamentos que você mais usa.</p>
+                <strong>Seu perfil salvo</strong>
+                <p>Nome, telefone e e-mail prontos para usar.</p>
               </div>
             </div>
 
             <div class="beneficio">
               <span>✓</span>
               <div>
-                <strong>Histórico de uso</strong>
-                <p>Consulte onde e quando você estacionou.</p>
+                <strong>Deixe seu depoimento</strong>
+                <p>Conte para outros motoristas como foi a experiência.</p>
               </div>
             </div>
 
             <div class="beneficio">
               <span>✓</span>
               <div>
-                <strong>Pagamento mais rápido</strong>
-                <p>Seus dados ficam salvos para agilizar tudo.</p>
+                <strong>Vire dono quando quiser</strong>
+                <p>Cadastre seu estacionamento com a mesma conta.</p>
               </div>
             </div>
           </div>
@@ -83,6 +83,7 @@
                 <input type="password" id="senhaLogin" name="senha" placeholder="Digite sua senha" required>
                 <button type="button" class="toggle-password" onclick="alternarVisibilidadeSenha('senhaLogin', this)">Mostrar</button>
               </div>
+              <button type="button" class="link-esqueci" id="esqueciSenha">Esqueci minha senha</button>
             </div>
 
             <!-- Botão -->
@@ -101,6 +102,7 @@
 
   <div id="toast"></div>
 
+  <script src="../scripts/comum.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script src="../scripts/supabaseClient.js"></script>
   <script src="../scripts/login.js"></script>
