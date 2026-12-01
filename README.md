@@ -9,7 +9,10 @@ O projeto está em estado de MVP (*Minimum Viable Product*, ou Produto Mínimo V
 ## Funcionalidades
 
 ### Para o motorista
-- **Mapa de vagas:** pinos coloridos com o número de vagas livres (verde: bastante vaga, amarelo: poucas, vermelho: lotado).
+- **Busca por destino:** escolha para onde vai (busca de endereço, toque no mapa ou "Usar minha localização") e a distância máxima (500 m, 1 km, 2 km ou 5 km). Um círculo mostra a área da busca no mapa.
+- **Três tipos de vaga**, com cor própria e filtros: **Particular** (azul), **Zona Azul** (roxo) e **Gratuita** (verde).
+- **Lista de resultados** ordenada pela distância até o destino, com endereço, preço, horário, vagas livres (quando houver) e a fonte do dado.
+- **Mapa de vagas:** sem destino escolhido, o mapa mostra os estacionamentos do Spoty da área visível, com o número de vagas livres.
 - **Detalhes do estacionamento:** endereço, vagas livres, preço por hora, horário e há quanto tempo a informação foi atualizada.
 - **Como chegar:** abre a rota no aplicativo de mapas.
 - **Busca por endereço** (Nominatim/OpenStreetMap) e **"Usar minha localização"** (GPS do navegador).
@@ -20,8 +23,18 @@ O projeto está em estado de MVP (*Minimum Viable Product*, ou Produto Mínimo V
 - **Painel do dono:** cadastrar estacionamentos (o endereço vira um pino no mapa), atualizar vagas livres, tirar do mapa temporariamente e excluir.
 
 ### Conta
-- Cadastro, login, saída, edição de perfil e **recuperação de senha por e-mail**: o link do e-mail abre a tela "Criar nova senha" (`html/nova-senha.html`).
+- Cadastro, login e saída. **Meu perfil** (nome, usuário e telefone) e **Login e segurança** (troca de senha e de e-mail, sempre pedindo a senha atual) ficam em páginas separadas. **Recuperação de senha por e-mail**: o link do e-mail abre a tela "Criar nova senha" (`html/nova-senha.html`).
 - Formulário **Fale conosco** que grava as mensagens no banco.
+
+### De onde vêm os dados da busca
+| Tipo | Fonte | Vagas livres? |
+|---|---|---|
+| Particular | Estacionamentos cadastrados pelos donos no Spoty | Sim, informadas pelo dono |
+| Particular | Estacionamentos pagos do OpenStreetMap | Não |
+| Zona Azul | Tabela `locais_publicos` (conferidos pela equipe) e ruas marcadas como pagas no OpenStreetMap | Não |
+| Gratuita | Tabela `locais_publicos` e estacionamentos/ruas marcados como gratuitos no OpenStreetMap | Não |
+
+Não existe uma base aberta nacional com a localização das vagas de Zona Azul, e a cobertura do OpenStreetMap varia por bairro. Para melhorar os resultados de uma região, cadastre pontos na tabela `locais_publicos` pelo painel do Supabase (**Table Editor > locais_publicos > Insert row**), informando categoria (`zona_azul` ou `gratuita`), nome, latitude, longitude, preço (`preco_texto`) e regras (horários).
 
 ### Ainda não implementado
 - Reservas de vagas.
@@ -51,7 +64,8 @@ O projeto está em estado de MVP (*Minimum Viable Product*, ou Produto Mínimo V
 │   ├── supabaseClient.js      Conexão com o Supabase
 │   ├── sessao.js              Cabeçalho: mostra "Entrar" ou o menu do usuário
 │   ├── script.js              Página inicial: busca, GPS e mapa
-│   ├── mapa-vagas.js          Pinos dos estacionamentos no mapa
+│   ├── mapa-vagas.js          Busca por destino, raio, categorias e lista de resultados
+│   ├── conta.js               Parte comum de "Meu perfil" e "Login e segurança"
 │   ├── depoimentos.js         Carrossel e formulário de depoimentos
 │   ├── cadastro.js / login.js / editar-informacoes.js / conectado.js
 │   ├── virar-dono.js          Cadastro do dono (CPF/CNPJ)

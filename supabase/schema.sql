@@ -272,3 +272,36 @@ select
   nullif(u.raw_user_meta_data ->> 'telefone', '')
 from auth.users u
 where not exists (select 1 from public.profiles p where p.id = u.id);
+
+
+-- ----------------------------------------------------------
+-- 7. LOCAIS PÚBLICOS (Zona Azul e vagas gratuitas)
+-- ----------------------------------------------------------
+-- Não existe uma base aberta nacional com a localização da Zona Azul.
+-- Esta tabela guarda os pontos conferidos pela equipe do Spoty
+-- (cadastrados pelo painel do Supabase). O site só LÊ esta tabela.
+-- Eles aparecem na busca por destino junto com os estacionamentos
+-- particulares e com os dados do OpenStreetMap.
+create table if not exists public.locais_publicos (
+  id           bigint generated always as identity primary key,
+  categoria    text not null check (categoria in ('gratuita', 'zona_azul')),
+  nome         text not null check (char_length(nome) between 2 and 100),
+  endereco     text check (char_length(endereco) <= 200),
+  lat          double precision not null check (lat between -34 and 5.5),
+  lng          double precision not null check (lng between -74.5 and -32),
+  total_vagas  integer check (total_vagas > 0),
+  preco_texto  text check (char_length(preco_texto) <= 120),
+  regras       text check (char_length(regras) <= 200),
+  ativo        boolean not null default true,
+  conferido_em date not null default current_date,
+  criado_em    timestamptz not null default now()
+);
+
+create index if not exists locais_publicos_localizacao
+  on public.locais_publicos (lat, lng);
+
+alter table public.locais_publicos enable row level security;
+
+drop policy if exists "local público: todos leem" on public.locais_publicos;
+create policy "local público: todos leem" on public.locais_publicos
+  for select using (ativo);

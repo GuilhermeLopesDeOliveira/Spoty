@@ -1,0 +1,145 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Login e segurança — Spoty</title>
+  <link rel="icon" type="image/png" href="../imagens/logo.png">
+  <link rel="stylesheet" href="../css/style.css">
+</head>
+<body>
+
+  <div class="page-transition active" aria-hidden="true"></div>
+
+  <header class="header">
+    <a class="logo" href="../index.html" onclick="transicaoPagina(event, this.href)">Spoty</a>
+    <nav>
+      <a href="../index.html#vagas">Buscar vagas</a>
+      <a href="../index.html#depoimentos">Depoimentos</a>
+      <a href="../index.html#como-funciona">Como funciona</a>
+    </nav>
+    <a href="../index.html" class="header-btn" onclick="transicaoPagina(event, this.href)">Voltar ao mapa</a>
+  </header>
+
+  <main class="conta">
+
+    <!-- Faixa com a identidade do usuário (preenchida pelo conta.js) -->
+    <section class="conta-topo">
+      <div class="conta-topo-conteudo">
+        <div class="conta-avatar" id="contaAvatar" aria-hidden="true">--</div>
+        <div class="conta-identidade">
+          <h1 id="contaNome">Carregando...</h1>
+          <p>
+            <span id="contaUsuario"></span>
+            <span class="conta-ponto" aria-hidden="true">·</span>
+            <span id="contaEmail"></span>
+          </p>
+          <span class="conta-selo" id="contaSelo" hidden></span>
+        </div>
+      </div>
+    </section>
+
+    <div class="conta-corpo">
+
+      <!-- Menu lateral da conta -->
+      <nav class="conta-menu" aria-label="Minha conta">
+        <a href="editar-informacoes.html" class="" onclick="transicaoPagina(event, this.href)">
+          <span class="conta-menu-icone" aria-hidden="true">👤</span>
+          <span><strong>Meu perfil</strong><small>Nome, usuário e telefone</small></span>
+        </a>
+        <a href="seguranca.html" class="ativo" onclick="transicaoPagina(event, this.href)">
+          <span class="conta-menu-icone" aria-hidden="true">🔒</span>
+          <span><strong>Login e segurança</strong><small>Senha e e-mail de acesso</small></span>
+        </a>
+        <a href="painel-dono.html" id="contaMenuDono" hidden onclick="transicaoPagina(event, this.href)">
+          <span class="conta-menu-icone" aria-hidden="true">🅿️</span>
+          <span><strong>Painel do dono</strong><small>Seus estacionamentos</small></span>
+        </a>
+        <button type="button" class="conta-sair" onclick="sairDaConta()">Sair da conta</button>
+      </nav>
+
+      <div class="conta-conteudo">
+
+        <div class="conta-cartao">
+          <div class="conta-cartao-topo">
+            <div>
+              <h2>Alterar senha</h2>
+              <p>Para sua proteção, confirme a senha atual antes de criar uma nova.</p>
+            </div>
+          </div>
+
+          <form id="senhaForm" novalidate>
+            <div class="form-group">
+              <label for="senhaAtual">Senha atual</label>
+              <div class="password-group">
+                <input type="password" id="senhaAtual" autocomplete="current-password" required>
+                <button type="button" class="toggle-password" onclick="alternarVisibilidadeSenha('senhaAtual', this)">Mostrar</button>
+              </div>
+            </div>
+
+            <div class="conta-linha">
+              <div class="form-group">
+                <label for="senhaNova">Nova senha</label>
+                <div class="password-group">
+                  <input type="password" id="senhaNova" autocomplete="new-password" minlength="6" placeholder="Pelo menos 6 caracteres" required>
+                  <button type="button" class="toggle-password" onclick="alternarVisibilidadeSenha('senhaNova', this)">Mostrar</button>
+                </div>
+              </div>
+              <div class="form-group">
+                <label for="senhaNovaConfirmar">Confirme a nova senha</label>
+                <div class="password-group">
+                  <input type="password" id="senhaNovaConfirmar" autocomplete="new-password" minlength="6" required>
+                  <button type="button" class="toggle-password" onclick="alternarVisibilidadeSenha('senhaNovaConfirmar', this)">Mostrar</button>
+                </div>
+              </div>
+            </div>
+
+            <div class="conta-acoes">
+              <button type="submit" class="btn-principal">Alterar senha</button>
+              <button type="button" class="link-esqueci" id="esqueciSenhaAtual">Não lembro a senha atual</button>
+            </div>
+          </form>
+        </div>
+
+        <div class="conta-cartao">
+          <div class="conta-cartao-topo">
+            <div>
+              <h2>E-mail de acesso</h2>
+              <p>E-mail atual: <strong id="emailAtualSeguranca">—</strong></p>
+            </div>
+          </div>
+
+          <form id="emailForm" novalidate>
+            <div class="conta-linha">
+              <div class="form-group">
+                <label for="emailNovo">Novo e-mail</label>
+                <input type="email" id="emailNovo" autocomplete="email" required>
+              </div>
+              <div class="form-group">
+                <label for="senhaParaEmail">Sua senha atual</label>
+                <div class="password-group">
+                  <input type="password" id="senhaParaEmail" autocomplete="current-password" required>
+                  <button type="button" class="toggle-password" onclick="alternarVisibilidadeSenha('senhaParaEmail', this)">Mostrar</button>
+                </div>
+              </div>
+            </div>
+            <p class="conta-aviso">Vamos enviar um link de confirmação. A troca só vale depois que você clicar nele.</p>
+
+            <div class="conta-acoes">
+              <button type="submit" class="btn-principal">Alterar e-mail</button>
+            </div>
+          </form>
+        </div>
+      </div>
+    </div>
+  </main>
+
+  <div id="toast"></div>
+
+  <script src="../scripts/comum.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="../scripts/supabaseClient.js"></script>
+  <script src="../scripts/conta.js"></script>
+  <script src="../scripts/seguranca.js"></script>
+</body>
+</html>

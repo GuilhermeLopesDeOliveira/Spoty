@@ -80,8 +80,12 @@ function usarLocalizacao() {
       console.log("Latitude:", latitude);
       console.log("Longitude:", longitude);
 
-      // Recentraliza o mapa real na localização do usuário
-      centralizarMapa(latitude, longitude, true, "Você está aqui", position.coords.accuracy);
+      // A localização atual vira o destino da busca (se a busca por destino estiver carregada)
+      if (typeof window.definirDestino === "function") {
+        window.definirDestino(latitude, longitude, "Sua localização atual");
+      } else {
+        centralizarMapa(latitude, longitude, true, "Você está aqui", position.coords.accuracy);
+      }
 
       mostrarToast("Localização encontrada!");
     },
@@ -255,9 +259,16 @@ function buscarCoordenadasEAtualizarMapa(endereco) {
 
       const lat = parseFloat(dados[0].lat);
       const lng = parseFloat(dados[0].lon);
-      centralizarMapa(lat, lng, true, endereco);
 
-      mostrarToast(`Mostrando estacionamentos perto de ${endereco}.`);
+      // O endereço encontrado vira o destino da busca
+      if (typeof window.definirDestino === "function") {
+        const nome = dados[0].name || dados[0].display_name.split(",").slice(0, 2).join(",");
+        window.definirDestino(lat, lng, nome);
+      } else {
+        centralizarMapa(lat, lng, true, endereco);
+      }
+
+      mostrarToast(`Mostrando opções perto de ${endereco}.`);
     })
     .catch(function (erro) {
       console.error("Erro ao buscar endereço:", erro);
