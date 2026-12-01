@@ -1,0 +1,94 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Criar nova senha — Spoty</title>
+  <link rel="icon" type="image/png" href="../imagens/logo.png">
+  <link rel="stylesheet" href="../css/style.css">
+</head>
+<body>
+
+  <div class="page-transition active" aria-hidden="true"></div>
+
+  <header class="header">
+    <a class="logo" href="../index.html" onclick="transicaoPagina(event, this.href)">Spoty</a>
+    <nav>
+      <a href="../index.html#vagas">Buscar vagas</a>
+      <a href="../index.html#depoimentos">Depoimentos</a>
+      <a href="../index.html#como-funciona">Como funciona</a>
+    </nav>
+    <a href="../index.html" class="header-btn" onclick="transicaoPagina(event, this.href)">Voltar</a>
+  </header>
+
+  <main>
+    <section class="cadastro">
+      <div class="cadastro-container">
+
+        <div class="cadastro-info">
+          <span class="eyebrow">Recuperar acesso</span>
+          <h1>Crie uma <span>nova senha</span></h1>
+          <p>
+            Escolha uma senha nova para a sua conta do Spoty.
+            Depois de salvar, você já entra direto.
+          </p>
+        </div>
+
+        <div class="cadastro-form-container">
+
+          <!-- Enquanto confere o link -->
+          <div id="estadoCarregando" class="form-header">
+            <h2>Conferindo o link...</h2>
+            <p>Só um instante.</p>
+          </div>
+
+          <!-- Link válido: formulário -->
+          <div id="estadoFormulario" hidden>
+            <div class="form-header">
+              <h2>Nova senha</h2>
+              <p id="contaEmail">Defina a nova senha da sua conta.</p>
+            </div>
+
+            <form id="novaSenhaForm">
+              <div class="form-group">
+                <label for="novaSenha">Nova senha</label>
+                <div class="password-group">
+                  <input type="password" id="novaSenha" minlength="6" autocomplete="new-password" placeholder="Pelo menos 6 caracteres" required>
+                  <button type="button" class="toggle-password" onclick="alternarVisibilidadeSenha('novaSenha', this)">Mostrar</button>
+                </div>
+              </div>
+
+              <div class="form-group">
+                <label for="confirmarNovaSenha">Confirme a nova senha</label>
+                <div class="password-group">
+                  <input type="password" id="confirmarNovaSenha" minlength="6" autocomplete="new-password" placeholder="Digite a senha de novo" required>
+                  <button type="button" class="toggle-password" onclick="alternarVisibilidadeSenha('confirmarNovaSenha', this)">Mostrar</button>
+                </div>
+              </div>
+
+              <button type="submit" class="cadastro-btn">Salvar nova senha</button>
+            </form>
+          </div>
+
+          <!-- Link expirado ou já usado -->
+          <div id="estadoErro" hidden>
+            <div class="form-header">
+              <h2>Este link não vale mais</h2>
+              <p id="mensagemErro">O link de recuperação expirou ou já foi usado. Cada link só funciona uma vez.</p>
+            </div>
+            <a href="login.html" class="cadastro-btn botao-link" onclick="transicaoPagina(event, this.href)">Pedir um link novo</a>
+          </div>
+
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <div id="toast"></div>
+
+  <script src="../scripts/comum.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="../scripts/supabaseClient.js"></script>
+  <script src="../scripts/nova-senha.js"></script>
+</body>
+</html>

@@ -1946,3 +1946,10 @@ PAINEL DO DONO - ESTACIONAMENTOS
 .link-esqueci:hover {
   text-decoration: underline;
 }
+
+/* Link com cara de botão (ex.: "Pedir um link novo") */
+.botao-link {
+  display: block;
+  text-align: center;
+  text-decoration: none;
+}

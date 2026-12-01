@@ -20,7 +20,7 @@ O projeto está em estado de MVP (*Minimum Viable Product*, ou Produto Mínimo V
 - **Painel do dono:** cadastrar estacionamentos (o endereço vira um pino no mapa), atualizar vagas livres, tirar do mapa temporariamente e excluir.
 
 ### Conta
-- Cadastro, login, saída, edição de perfil e **recuperação de senha por e-mail**.
+- Cadastro, login, saída, edição de perfil e **recuperação de senha por e-mail**: o link do e-mail abre a tela "Criar nova senha" (`html/nova-senha.html`).
 - Formulário **Fale conosco** que grava as mensagens no banco.
 
 ### Ainda não implementado
