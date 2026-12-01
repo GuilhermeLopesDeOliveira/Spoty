@@ -32,10 +32,16 @@
     gratuita: { nome: "Gratuita", letra: "G" }
   };
   // Servidores públicos do OpenStreetMap (se o primeiro falhar, tenta o próximo)
+  // Os dois primeiros são consultados AO MESMO TEMPO (vale o que responder
+  // primeiro); o terceiro só é usado se os dois falharem.
   const SERVIDORES_OVERPASS = [
     "https://overpass-api.de/api/interpreter",
+    "https://overpass.private.coffee/api/interpreter",
     "https://overpass.kumi.systems/api/interpreter"
   ];
+  const TEMPO_LIMITE_OSM = 30000; // 30 s
+  // Vagas na rua são muitas; acima deste raio a consulta fica pesada demais
+  const RAIO_MAXIMO_RUA = 2000;
 
   // ---------- Elementos da página ----------
 
@@ -62,6 +68,8 @@
   let esperaMovimento = null;
   let buscaAtual = 0;
   let ultimosAvisos = [];
+  let controleOsm = null;      // permite cancelar a consulta anterior
+  let esperaDestino = null;
   const pinosPorId = {};
   const cacheOsm = {};
 
@@ -191,12 +199,18 @@
 
   // 3) OpenStreetMap: estacionamentos e vagas na rua ao redor do destino
   function montarConsultaOverpass(lat, lng, metros) {
-    const perto = "(around:" + metros + "," + lat.toFixed(6) + "," + lng.toFixed(6) + ")";
-    return "[out:json][timeout:20];(" +
+    const centro = lat.toFixed(6) + "," + lng.toFixed(6);
+    const perto = "(around:" + metros + "," + centro + ")";
+    const pertoRua = "(around:" + Math.min(metros, RAIO_MAXIMO_RUA) + "," + centro + ")";
+    // Chaves escritas uma a uma (sem expressão regular): a consulta fica bem mais rápida
+    const ruas = ["parking:both", "parking:left", "parking:right",
+      "parking:lane:both", "parking:lane:left", "parking:lane:right"]
+      .map(function (chave) { return 'way["' + chave + '"]' + pertoRua + ";"; })
+      .join("");
+    return "[out:json][timeout:25];(" +
       'nwr["amenity"="parking"]' + perto + ";" +
-      'way["highway"][~"^parking:(both|left|right)$"~"."]' + perto + ";" +
-      'way["highway"][~"^parking:lane:(both|left|right)$"~"."]' + perto + ";" +
-      ");out tags center 300;";
+      ruas +
+      ");out tags center 400;";
   }
 
   // Lê as etiquetas de vaga na rua: "parking:both:fee", "parking:condition:right" etc.
@@ -272,34 +286,51 @@
     };
   }
 
+  async function consultarServidor(servidor, consulta, sinal) {
+    const resposta = await fetch(servidor, {
+      method: "POST",
+      body: "data=" + encodeURIComponent(consulta),
+      headers: { "Content-Type": "application/x-www-form-urlencoded" },
+      signal: sinal
+    });
+    if (!resposta.ok) throw new Error(servidor + " respondeu " + resposta.status);
+    return resposta.json();
+  }
+
   async function buscarOpenStreetMap(lat, lng, metros) {
     const chave = lat.toFixed(4) + "," + lng.toFixed(4) + "," + metros;
     if (cacheOsm[chave]) return cacheOsm[chave];
 
+    // Cancela a consulta anterior: o servidor público só aceita 2 consultas
+    // ao mesmo tempo por pessoa, e mudar o destino várias vezes seguidas
+    // fazia todas falharem.
+    if (controleOsm) controleOsm.abort();
+    const controle = new AbortController();
+    controleOsm = controle;
+    const tempoLimite = setTimeout(function () { controle.abort(); }, TEMPO_LIMITE_OSM);
+
     const consulta = montarConsultaOverpass(lat, lng, metros);
+    let json;
 
-    for (const servidor of SERVIDORES_OVERPASS) {
+    try {
       try {
-        const controle = new AbortController();
-        const tempoLimite = setTimeout(function () { controle.abort(); }, 20000);
-        const resposta = await fetch(servidor, {
-          method: "POST",
-          body: "data=" + encodeURIComponent(consulta),
-          headers: { "Content-Type": "application/x-www-form-urlencoded" },
-          signal: controle.signal
-        });
-        clearTimeout(tempoLimite);
-        if (!resposta.ok) continue;
-
-        const json = await resposta.json();
-        const lista = (json.elements || []).map(converterOsm).filter(Boolean);
-        cacheOsm[chave] = lista;
-        return lista;
-      } catch (erro) {
-        console.warn("OpenStreetMap indisponível em", servidor, erro);
+        json = await Promise.any([
+          consultarServidor(SERVIDORES_OVERPASS[0], consulta, controle.signal),
+          consultarServidor(SERVIDORES_OVERPASS[1], consulta, controle.signal)
+        ]);
+      } catch (erroDosDois) {
+        if (controle.signal.aborted) throw erroDosDois;
+        console.warn("[Spoty] OpenStreetMap: tentando servidor reserva", erroDosDois);
+        json = await consultarServidor(SERVIDORES_OVERPASS[2], consulta, controle.signal);
       }
+    } finally {
+      clearTimeout(tempoLimite);
     }
-    throw new Error("OpenStreetMap indisponível");
+
+    const lista = (json.elements || []).map(converterOsm).filter(Boolean);
+    console.info("[Spoty] OpenStreetMap: " + (json.elements || []).length + " elementos, " + lista.length + " opções úteis");
+    cacheOsm[chave] = lista;
+    return lista;
   }
 
   // ==========================================
@@ -410,7 +441,7 @@
     lista.forEach(function (op) { criarPino(op).addTo(camadaVagas); });
 
     if (lista.length === 0) {
-      atualizarContador("Nenhum estacionamento do Spoty nesta área");
+      atualizarContador("Escolha um destino para ver as vagas");
     } else {
       const comVaga = lista.filter(function (op) { return op.vagasLivres > 0; }).length;
       atualizarContador(
@@ -485,7 +516,13 @@
 
     const avisos = [];
     if (spoty.status === "rejected") avisos.push("Os estacionamentos do Spoty não carregaram agora.");
-    if (osm.status === "rejected") avisos.push("O OpenStreetMap não respondeu, então vagas gratuitas e de rua podem estar faltando. Tente de novo em instantes.");
+    if (osm.status === "rejected") {
+      console.warn("[Spoty] OpenStreetMap falhou:", osm.reason);
+      avisos.push({
+        texto: "O OpenStreetMap (fonte das vagas gratuitas, de Zona Azul e de vários estacionamentos) não respondeu agora.",
+        tentarDeNovo: true
+      });
+    }
 
     const doSpoty = spoty.status === "fulfilled" ? spoty.value : [];
     const conferidos = locais.status === "fulfilled" ? locais.value : [];
@@ -561,7 +598,17 @@
     listaResultados.innerHTML = "";
 
     avisos.forEach(function (aviso) {
-      listaResultados.appendChild(criar("p", "resultados-aviso", aviso));
+      const caixa = criar("div", "resultados-aviso");
+      caixa.appendChild(criar("span", "", typeof aviso === "string" ? aviso : aviso.texto));
+      if (aviso.tentarDeNovo) {
+        const botao = criar("button", "resultados-tentar", "Tentar de novo");
+        botao.type = "button";
+        botao.addEventListener("click", function () {
+          if (destino) agendarBusca();
+        });
+        caixa.appendChild(botao);
+      }
+      listaResultados.appendChild(caixa);
     });
 
     if (visiveis.length === 0) {
@@ -646,13 +693,24 @@
     if (mapaDica) mapaDica.textContent = "Toque em outro ponto do mapa para mudar o destino.";
 
     desenharDestinoERaio();
-    buscarPertoDoDestino();
+    agendarBusca();
   };
+
+  // Espera um instante antes de consultar: se a pessoa tocar no mapa
+  // várias vezes seguidas, só o último destino é consultado.
+  function agendarBusca() {
+    clearTimeout(esperaDestino);
+    atualizarContador("Procurando opções...");
+    mostrarCarregandoLista();
+    esperaDestino = setTimeout(buscarPertoDoDestino, 500);
+  }
 
   function limparDestino() {
     destino = null;
     resultados = [];
     buscaAtual++;
+    clearTimeout(esperaDestino);
+    if (controleOsm) controleOsm.abort();
     if (pinoDestino) pinoDestino.remove();
     if (circuloRaio) circuloRaio.remove();
     pinoDestino = null;
@@ -699,7 +757,7 @@
       });
       if (destino) {
         desenharDestinoERaio();
-        buscarPertoDoDestino();
+        agendarBusca();
       } else {
         mostrarToast("Agora escolha o destino: busque um endereço ou toque no mapa.");
       }
