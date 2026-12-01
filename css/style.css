@@ -2553,6 +2553,11 @@ BUSCA POR DESTINO
 }
 .resultados-aviso {
   grid-column: 1 / -1;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px 16px;
   padding: 12px 16px;
   border-radius: var(--radius-s);
   background: #FFF7E0;
@@ -2570,4 +2575,17 @@ BUSCA POR DESTINO
   .resultados-lista {
     grid-template-columns: 1fr;
   }
+}
+
+.resultados-tentar {
+  padding: 7px 14px;
+  border-radius: 100px;
+  border: 1px solid #E0B94A;
+  background: #fff;
+  color: #7A5A00;
+  font: 600 .8rem var(--font-body);
+  cursor: pointer;
+}
+.resultados-tentar:hover {
+  background: #FFF0C2;
 }
