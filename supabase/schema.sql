@@ -57,7 +57,11 @@ begin
   values (
     new.id,
     coalesce(nullif(new.raw_user_meta_data ->> 'nome', ''), split_part(new.email, '@', 1)),
-    nullif(new.raw_user_meta_data ->> 'usuario', ''),
+    -- Se o cadastro não trouxe nome de usuário, gera um a partir do e-mail
+    coalesce(
+      nullif(new.raw_user_meta_data ->> 'usuario', ''),
+      split_part(new.email, '@', 1) || '_' || left(new.id::text, 4)
+    ),
     nullif(new.raw_user_meta_data ->> 'telefone', '')
   );
   return new;
@@ -162,6 +166,7 @@ create policy "estacionamento: dono exclui" on public.estacionamentos
 create or replace function public.marcar_atualizacao()
 returns trigger
 language plpgsql
+set search_path = ''
 as $$
 begin
   new.atualizado_em = now();
@@ -245,3 +250,25 @@ alter table public.contatos enable row level security;
 drop policy if exists "contato: qualquer um envia" on public.contatos;
 create policy "contato: qualquer um envia" on public.contatos
   for insert with check (true);
+
+
+-- Funções de gatilho não devem ser chamadas pela API, só pelo próprio banco
+revoke execute on function public.criar_perfil_do_novo_usuario() from public, anon, authenticated;
+revoke execute on function public.preencher_nome_depoimento() from public, anon, authenticated;
+revoke execute on function public.marcar_atualizacao() from public, anon, authenticated;
+
+
+-- ----------------------------------------------------------
+-- 6. CORREÇÃO: usuários antigos sem perfil
+-- ----------------------------------------------------------
+-- Antes deste script, o perfil era gravado pelo navegador e podia
+-- falhar (ex.: com confirmação de e-mail ligada). Cria o perfil que
+-- faltar, usando os dados do cadastro ou o começo do e-mail.
+insert into public.profiles (id, nome, usuario, telefone)
+select
+  u.id,
+  coalesce(nullif(u.raw_user_meta_data ->> 'nome', ''), split_part(u.email, '@', 1)),
+  split_part(u.email, '@', 1) || '_' || left(u.id::text, 4),
+  nullif(u.raw_user_meta_data ->> 'telefone', '')
+from auth.users u
+where not exists (select 1 from public.profiles p where p.id = u.id);
