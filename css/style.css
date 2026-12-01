@@ -1945,7 +1945,7 @@ PAINEL DO DONO - ESTACIONAMENTOS
   border-bottom: 1px solid var(--line);
 }
 .conta-topo-conteudo {
-  max-width: 1040px;
+  max-width: 820px;
   margin: 0 auto;
   padding: 44px clamp(20px, 5vw, 48px) 36px;
   display: flex;
@@ -2000,13 +2000,48 @@ PAINEL DO DONO - ESTACIONAMENTOS
 }
 
 .conta-corpo {
-  max-width: 1040px;
+  max-width: 820px;
   margin: 0 auto;
-  padding: 32px clamp(20px, 5vw, 48px) 0;
+  padding: 28px clamp(20px, 5vw, 48px) 0;
   display: grid;
-  grid-template-columns: 260px 1fr;
-  gap: 28px;
-  align-items: start;
+  gap: 20px;
+}
+.conta-conteudo[hidden] {
+  display: none;
+}
+
+/* Abas: Dados pessoais | Login e segurança */
+.conta-abas {
+  display: flex;
+  gap: 6px;
+  padding: 6px;
+  background: var(--paper-0);
+  border: 1px solid var(--line);
+  border-radius: 100px;
+  width: fit-content;
+  max-width: 100%;
+}
+.conta-abas button {
+  padding: 10px 20px;
+  border: none;
+  border-radius: 100px;
+  background: none;
+  color: var(--ink-600);
+  font: 600 .9rem var(--font-body);
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background .15s ease, color .15s ease;
+}
+.conta-abas button:hover {
+  color: var(--ink-900);
+}
+.conta-abas button.ativo {
+  background: var(--ink-900);
+  color: var(--paper-0);
+}
+.conta-abas button:focus-visible {
+  outline: 3px solid rgba(30, 111, 235, .35);
+  outline-offset: 2px;
 }
 
 /* Menu lateral */
@@ -2065,11 +2100,9 @@ PAINEL DO DONO - ESTACIONAMENTOS
   color: var(--ink-400);
 }
 .conta-sair {
-  margin-top: 6px;
-  padding: 11px 12px;
+  justify-self: start;
+  padding: 11px 4px;
   border: none;
-  border-top: 1px solid var(--line);
-  border-radius: 0;
   background: none;
   color: #C23B3B;
   font: 600 .85rem var(--font-body);
@@ -2171,23 +2204,14 @@ PAINEL DO DONO - ESTACIONAMENTOS
 .conta-status-erro     { color: #C23B3B; }
 .conta-status-pendente { color: var(--yellow-600); }
 
-@media (max-width: 820px) {
-  .conta-corpo {
-    grid-template-columns: 1fr;
+@media (max-width: 480px) {
+  .conta-abas {
+    width: 100%;
   }
-  .conta-menu {
-    position: static;
-    grid-template-columns: 1fr 1fr;
-  }
-  .conta-menu small {
-    display: none;
-  }
-  .conta-sair {
-    grid-column: 1 / -1;
-  }
-  .conta-cartao-dica {
-    flex-direction: column;
-    align-items: flex-start;
+  .conta-abas button {
+    flex: 1;
+    padding: 10px 8px;
+    font-size: .82rem;
   }
 }
 @media (max-width: 560px) {
@@ -2196,9 +2220,6 @@ PAINEL DO DONO - ESTACIONAMENTOS
     text-align: center;
   }
   .conta-linha {
-    grid-template-columns: 1fr;
-  }
-  .conta-menu {
     grid-template-columns: 1fr;
   }
 }
@@ -2640,4 +2661,32 @@ BUSCA POR DESTINO
   .raio-personalizado label {
     grid-column: 1 / -1;
   }
+}
+
+/* "Buscando mais opções..." na lista de resultados */
+.resultados-carregando {
+  grid-column: 1 / -1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  padding: 18px;
+  border: 1px dashed var(--line);
+  border-radius: var(--radius-m);
+  color: var(--ink-600);
+  font-size: .88rem;
+}
+.resultados-girando {
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  border: 2px solid var(--line);
+  border-top-color: var(--ink-900);
+  animation: girar .8s linear infinite;
+}
+@keyframes girar {
+  to { transform: rotate(360deg); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .resultados-girando { animation-duration: 2.4s; }
 }

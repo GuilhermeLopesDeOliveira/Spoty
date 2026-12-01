@@ -2,7 +2,7 @@
 // SPOTY - MEU PERFIL
 // ==========================================
 // Só dados pessoais (nome, usuário e telefone).
-// E-mail e senha ficam na página "Login e segurança" (seguranca.html),
+// E-mail e senha ficam na aba "Login e segurança" desta mesma página,
 // que pede a senha atual antes de qualquer troca.
 
 const perfilForm = document.getElementById("perfilForm");

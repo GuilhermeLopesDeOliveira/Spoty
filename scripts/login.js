@@ -7,39 +7,6 @@ const emailLogin = document.getElementById("identificadorLogin");
 const senhaLogin = document.getElementById("senhaLogin");
 
 // ==========================================
-// PARA ONDE IR DEPOIS DO LOGIN
-// ==========================================
-// - Veio de um link com ?voltar=virar-dono.html -> volta para lá.
-// - Escolheu "Dono" no cadastro mas ainda não preencheu os dados -> virar-dono.html.
-// - Qualquer outro caso -> tela inicial.
-
-async function descobrirDestinoAposLogin(usuario) {
-  const voltar = new URLSearchParams(window.location.search).get("voltar");
-
-  // Só aceita destinos conhecidos (evita redirecionar para qualquer endereço)
-  if (voltar === "virar-dono.html") {
-    return voltar;
-  }
-
-  const queriaSerDono = usuario && usuario.user_metadata && usuario.user_metadata.tipo_conta === "dono";
-
-  if (queriaSerDono) {
-    const { data: dono, error } = await supabaseClient
-      .from("donos")
-      .select("id")
-      .eq("id", usuario.id)
-      .maybeSingle();
-
-    // Se deu erro (ex.: tabela ainda não criada), segue para a tela inicial
-    if (!error && !dono) {
-      return "virar-dono.html";
-    }
-  }
-
-  return "../index.html";
-}
-
-// ==========================================
 // ENTRAR
 // ==========================================
 
@@ -76,7 +43,7 @@ if (loginForm) {
 
     mostrarToast("Login realizado! Entrando...");
 
-    const destino = await descobrirDestinoAposLogin(data.user);
+    const destino = "../index.html";
 
     setTimeout(function () {
       window.location.href = destino;

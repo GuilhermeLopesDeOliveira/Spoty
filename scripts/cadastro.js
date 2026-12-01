@@ -40,39 +40,6 @@ if (telefoneInput) {
   });
 }
 
-// ==========================================
-// TIPO DE CONTA (cliente ou dono)
-// ==========================================
-
-// Devolve "cliente" ou "dono", conforme a opção marcada no formulário
-function pegarTipoConta() {
-  const marcada = document.querySelector('input[name="tipoConta"]:checked');
-  return marcada ? marcada.value : "cliente";
-}
-
-// Se a pessoa chegou por um link como cadastro.html?tipo=dono
-// (por exemplo, vindo da página "Para empresas"), já deixa "Dono" marcado
-function marcarTipoContaPelaUrl() {
-  const tipoDaUrl = new URLSearchParams(window.location.search).get("tipo");
-
-  if (tipoDaUrl !== "dono") {
-    return;
-  }
-
-  const opcaoDono = document.querySelector('input[name="tipoConta"][value="dono"]');
-  if (opcaoDono) {
-    opcaoDono.checked = true;
-  }
-
-  // Quem já tem conta e clicar em "Entrar" volta para completar o cadastro de dono
-  const linkLogin = document.getElementById("linkLogin");
-  if (linkLogin) {
-    linkLogin.href = "login.html?voltar=virar-dono.html";
-  }
-}
-
-marcarTipoContaPelaUrl();
-
 // Enviar cadastro
 if (cadastroForm) {
   cadastroForm.addEventListener("submit", async function (event) {
@@ -84,7 +51,6 @@ if (cadastroForm) {
     const telefone = telefoneInput.value.trim();
     const senha = senhaInput.value;
     const confirmarSenha = confirmarSenhaInput.value;
-    const tipoConta = pegarTipoConta();
 
     // Validações (iguais a antes)
     if (nomeDigitado === "") {
@@ -142,14 +108,11 @@ if (cadastroForm) {
     // banco (supabase/schema.sql) cria a linha em "profiles" sozinho.
     // Isso funciona mesmo quando o Supabase pede confirmação de e-mail,
     // caso em que o navegador ainda não tem permissão para gravar no banco.
-    // O tipo escolhido vai junto como "intenção" do usuário.
-    // Quem manda de verdade é a tabela "donos": só é dono quem tem uma linha lá.
     const { data, error } = await supabaseClient.auth.signUp({
       email: email,
       password: senha,
       options: {
         data: {
-          tipo_conta: tipoConta,
           nome: nome,
           usuario: usuario,
           telefone: telefone
@@ -172,20 +135,14 @@ if (cadastroForm) {
     }
 
     // Se o Supabase já entregou uma sessão (cadastro sem confirmação de e-mail),
-    // o dono segue direto para registrar o estabelecimento.
-    // Sem sessão (ex.: precisa confirmar o e-mail), ele passa pelo login e,
-    // ao entrar, o login.js o leva para essa mesma tela.
+    // a pessoa já está conectada e vai direto para o mapa.
+    // Sem sessão (precisa confirmar o e-mail), ela passa pelo login.
     const temSessao = !!data.session;
-    let destino = "login.html";
+    const destino = temSessao ? "../index.html" : "login.html";
 
-    if (tipoConta === "dono" && temSessao) {
-      destino = "virar-dono.html";
-      mostrarToast(`Conta criada, ${nome}! Agora cadastre o seu estabelecimento.`);
-    } else if (tipoConta === "dono") {
-      mostrarToast(`Conta criada, ${nome}! Faça login para cadastrar o seu estabelecimento.`);
-    } else {
-      mostrarToast(`Conta criada com sucesso! Agora faça login, ${nome}.`);
-    }
+    mostrarToast(temSessao
+      ? `Conta criada! Bem-vindo ao Spoty, ${nome}.`
+      : `Conta criada! Confirme seu e-mail e depois faça login, ${nome}.`);
 
     cadastroForm.reset();
 

@@ -28,34 +28,9 @@
       </a>
     </div>
 
-    <!-- Menu do usuário: aparece só quando alguém está logado -->
-    <div class="user-menu" id="userMenuLogado" style="display: none;">
-      <button class="user-avatar" id="avatarBotao" onclick="alternarMenuUsuario()">--</button>
-
-      <div class="user-dropdown" id="userDropdown">
-        <div class="user-dropdown-topo">
-          <div class="user-avatar user-avatar-grande" id="avatarGrande">--</div>
-          <div>
-            <strong id="dropdownNome">—</strong>
-            <span id="dropdownEmail">—</span>
-            <p class="selo-tipo" id="dropdownTipo" hidden></p>
-          </div>
-        </div>
-
-        <!-- Muda conforme o tipo da conta (o texto e o link são definidos no sessao.js) -->
-        <a href="html/virar-dono.html" id="menuDonoLink" class="user-dropdown-item" onclick="transicaoPagina(event, this.href)" hidden>
-          Quero ser dono
-        </a>
-
-        <a href="html/editar-informacoes.html" class="user-dropdown-item" onclick="transicaoPagina(event, this.href)">
-          Meu perfil
-        </a>
-        <a href="html/seguranca.html" class="user-dropdown-item" onclick="transicaoPagina(event, this.href)">
-          Login e segurança
-        </a>
-        <button class="user-dropdown-item" onclick="sair()">Sair</button>
-      </div>
-    </div>
+    <!-- Foto do usuário: aparece só quando alguém está logado e abre "Meu perfil" -->
+    <a href="html/editar-informacoes.html" class="user-avatar" id="userMenuLogado" style="display: none;"
+       title="Meu perfil" aria-label="Abrir meu perfil" onclick="transicaoPagina(event, this.href)">--</a>
   </header>
 
   <main>
@@ -65,8 +40,8 @@
         <span class="eyebrow">Estacione com inteligência</span>
         <h1>Encontre vagas livres <span>em segundos</span></h1>
         <p>
-          O Spoty mostra estacionamentos perto de você e quantas vagas
-          cada um tem livres agora. Economize tempo, combustível e estresse.
+          Diga para onde você vai e o Spoty mostra estacionamentos,
+          Zona Azul e vagas gratuitas por perto. Economize tempo, combustível e estresse.
         </p>
 
         <div class="search-box" id="vagas">
@@ -80,7 +55,7 @@
 
         <div class="benefits">
           <span>✓ Gratuito para usar</span>
-          <span>✓ Vagas informadas pelos estacionamentos</span>
+          <span>✓ Particular, Zona Azul e gratuita</span>
           <span>✓ Rota até a vaga</span>
         </div>
       </div>
@@ -144,9 +119,8 @@
       <div class="resultados-lista" id="resultadosLista" aria-live="polite"></div>
 
       <p class="resultados-nota">
-        <strong>Sobre os dados:</strong> vagas livres só aparecem para estacionamentos cadastrados no Spoty, informadas pelo próprio dono.
-        Zona Azul e vagas gratuitas vêm do OpenStreetMap (mapa colaborativo) e de locais conferidos pela equipe do Spoty, sem contagem de vagas em tempo real.
-        Sempre confira a sinalização no local.
+        <strong>Sobre os dados:</strong> os locais vêm do OpenStreetMap (mapa colaborativo) e de pontos conferidos pela equipe do Spoty.
+        O Spoty não mostra se as vagas estão ocupadas agora. Sempre confira a sinalização e os preços no local.
       </p>
     </section>
 
@@ -212,13 +186,13 @@
       <div class="step-grid">
         <div>
           <span>01</span>
-          <h3>Busque a vaga</h3>
-          <p>Informe o endereço ou permita o acesso à sua localização para ver vagas livres perto de você.</p>
+          <h3>Escolha o destino</h3>
+          <p>Busque um endereço, toque no mapa ou use a sua localização, e escolha até que distância quer andar.</p>
         </div>
         <div>
           <span>02</span>
           <h3>Compare as opções</h3>
-          <p>Toque no pino para ver vagas livres, preço por hora, horário de funcionamento e quando a informação foi atualizada.</p>
+          <p>Veja estacionamentos particulares, Zona Azul e vagas gratuitas, com distância, preço e horário quando disponíveis.</p>
         </div>
         <div>
           <span>03</span>
@@ -239,7 +213,6 @@
       <a href="#vagas" onclick="event.preventDefault(); scrollToSearch();">Buscar vagas</a>
       <a href="#depoimentos">Depoimentos</a>
       <a href="#como-funciona">Como funciona</a>
-      <a href="html/empresas.html" onclick="transicaoPagina(event, this.href)">Para empresas</a>
     </div>
     <div>
       <h4>Suporte</h4>

@@ -34,31 +34,19 @@
             <span class="conta-ponto" aria-hidden="true">·</span>
             <span id="contaEmail"></span>
           </p>
-          <span class="conta-selo" id="contaSelo" hidden></span>
         </div>
       </div>
     </section>
 
     <div class="conta-corpo">
 
-      <!-- Menu lateral da conta -->
-      <nav class="conta-menu" aria-label="Minha conta">
-        <a href="editar-informacoes.html" class="ativo" onclick="transicaoPagina(event, this.href)">
-          <span class="conta-menu-icone" aria-hidden="true">👤</span>
-          <span><strong>Meu perfil</strong><small>Nome, usuário e telefone</small></span>
-        </a>
-        <a href="seguranca.html" class="" onclick="transicaoPagina(event, this.href)">
-          <span class="conta-menu-icone" aria-hidden="true">🔒</span>
-          <span><strong>Login e segurança</strong><small>Senha e e-mail de acesso</small></span>
-        </a>
-        <a href="painel-dono.html" id="contaMenuDono" hidden onclick="transicaoPagina(event, this.href)">
-          <span class="conta-menu-icone" aria-hidden="true">🅿️</span>
-          <span><strong>Painel do dono</strong><small>Seus estacionamentos</small></span>
-        </a>
-        <button type="button" class="conta-sair" onclick="sairDaConta()">Sair da conta</button>
-      </nav>
+      <!-- Abas do perfil -->
+      <div class="conta-abas" role="tablist" aria-label="Meu perfil">
+        <button type="button" role="tab" id="abaDados" aria-controls="painelDados" aria-selected="true" class="ativo">Dados pessoais</button>
+        <button type="button" role="tab" id="abaSeguranca" aria-controls="seguranca" aria-selected="false">Login e segurança</button>
+      </div>
 
-      <div class="conta-conteudo">
+      <div class="conta-conteudo" id="painelDados" role="tabpanel" aria-labelledby="abaDados">
 
         <div class="conta-cartao">
           <div class="conta-cartao-topo">
@@ -98,14 +86,83 @@
           </form>
         </div>
 
-        <div class="conta-cartao conta-cartao-dica">
-          <div>
-            <h2>E-mail e senha</h2>
-            <p>Por segurança, a troca de e-mail e de senha fica numa área separada e pede a sua senha atual.</p>
+      </div>
+
+      <div class="conta-conteudo" id="seguranca" role="tabpanel" aria-labelledby="abaSeguranca" hidden>
+
+        <div class="conta-cartao">
+          <div class="conta-cartao-topo">
+            <div>
+              <h2>Alterar senha</h2>
+              <p>Para sua proteção, confirme a senha atual antes de criar uma nova.</p>
+            </div>
           </div>
-          <a href="seguranca.html" class="btn-secundario" onclick="transicaoPagina(event, this.href)">Ir para Login e segurança</a>
+
+          <form id="senhaForm" novalidate>
+            <div class="form-group">
+              <label for="senhaAtual">Senha atual</label>
+              <div class="password-group">
+                <input type="password" id="senhaAtual" autocomplete="current-password" required>
+                <button type="button" class="toggle-password" onclick="alternarVisibilidadeSenha('senhaAtual', this)">Mostrar</button>
+              </div>
+            </div>
+
+            <div class="conta-linha">
+              <div class="form-group">
+                <label for="senhaNova">Nova senha</label>
+                <div class="password-group">
+                  <input type="password" id="senhaNova" autocomplete="new-password" minlength="6" placeholder="Pelo menos 6 caracteres" required>
+                  <button type="button" class="toggle-password" onclick="alternarVisibilidadeSenha('senhaNova', this)">Mostrar</button>
+                </div>
+              </div>
+              <div class="form-group">
+                <label for="senhaNovaConfirmar">Confirme a nova senha</label>
+                <div class="password-group">
+                  <input type="password" id="senhaNovaConfirmar" autocomplete="new-password" minlength="6" required>
+                  <button type="button" class="toggle-password" onclick="alternarVisibilidadeSenha('senhaNovaConfirmar', this)">Mostrar</button>
+                </div>
+              </div>
+            </div>
+
+            <div class="conta-acoes">
+              <button type="submit" class="btn-principal">Alterar senha</button>
+              <button type="button" class="link-esqueci" id="esqueciSenhaAtual">Não lembro a senha atual</button>
+            </div>
+          </form>
+        </div>
+
+        <div class="conta-cartao">
+          <div class="conta-cartao-topo">
+            <div>
+              <h2>E-mail de acesso</h2>
+              <p>E-mail atual: <strong id="emailAtualSeguranca">—</strong></p>
+            </div>
+          </div>
+
+          <form id="emailForm" novalidate>
+            <div class="conta-linha">
+              <div class="form-group">
+                <label for="emailNovo">Novo e-mail</label>
+                <input type="email" id="emailNovo" autocomplete="email" required>
+              </div>
+              <div class="form-group">
+                <label for="senhaParaEmail">Sua senha atual</label>
+                <div class="password-group">
+                  <input type="password" id="senhaParaEmail" autocomplete="current-password" required>
+                  <button type="button" class="toggle-password" onclick="alternarVisibilidadeSenha('senhaParaEmail', this)">Mostrar</button>
+                </div>
+              </div>
+            </div>
+            <p class="conta-aviso">Vamos enviar um link de confirmação. A troca só vale depois que você clicar nele.</p>
+
+            <div class="conta-acoes">
+              <button type="submit" class="btn-principal">Alterar e-mail</button>
+            </div>
+          </form>
         </div>
       </div>
+
+      <button type="button" class="conta-sair" onclick="sairDaConta()">Sair da conta</button>
     </div>
   </main>
 
@@ -116,5 +173,6 @@
   <script src="../scripts/supabaseClient.js"></script>
   <script src="../scripts/conta.js"></script>
   <script src="../scripts/editar-informacoes.js"></script>
+  <script src="../scripts/seguranca.js"></script>
 </body>
 </html>

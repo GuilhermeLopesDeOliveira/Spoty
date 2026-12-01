@@ -91,8 +91,9 @@ grant execute on function public.usuario_disponivel(text) to anon, authenticated
 
 
 -- ----------------------------------------------------------
--- 2. DONOS (quem administra estacionamentos)
+-- 2. DONOS (NÃO USADO MAIS: o Spoty deixou de ter área para donos)
 -- ----------------------------------------------------------
+-- Mantida só para não apagar dados antigos. O site não lê nem grava aqui.
 -- Só é dono quem tem uma linha aqui. O id é o mesmo do usuário.
 create table if not exists public.donos (
   id              uuid primary key references public.profiles (id) on delete cascade,
@@ -119,8 +120,10 @@ create policy "dono: editar o próprio" on public.donos
 
 
 -- ----------------------------------------------------------
--- 3. ESTACIONAMENTOS (os pinos que aparecem no mapa)
+-- 3. ESTACIONAMENTOS (NÃO USADO MAIS: eram cadastrados pelos donos)
 -- ----------------------------------------------------------
+-- Mantida só para não apagar dados antigos. Para cadastrar um
+-- estacionamento, use a tabela locais_publicos (categoria 'particular').
 create table if not exists public.estacionamentos (
   id             bigint generated always as identity primary key,
   dono_id        uuid not null references public.donos (id) on delete cascade,
@@ -275,7 +278,7 @@ where not exists (select 1 from public.profiles p where p.id = u.id);
 
 
 -- ----------------------------------------------------------
--- 7. LOCAIS PÚBLICOS (Zona Azul e vagas gratuitas)
+-- 7. LOCAIS CONFERIDOS PELA EQUIPE (particular, Zona Azul, gratuita)
 -- ----------------------------------------------------------
 -- Não existe uma base aberta nacional com a localização da Zona Azul.
 -- Esta tabela guarda os pontos conferidos pela equipe do Spoty
@@ -284,7 +287,7 @@ where not exists (select 1 from public.profiles p where p.id = u.id);
 -- particulares e com os dados do OpenStreetMap.
 create table if not exists public.locais_publicos (
   id           bigint generated always as identity primary key,
-  categoria    text not null check (categoria in ('gratuita', 'zona_azul')),
+  categoria    text not null check (categoria in ('particular', 'gratuita', 'zona_azul')),
   nome         text not null check (char_length(nome) between 2 and 100),
   endereco     text check (char_length(endereco) <= 200),
   lat          double precision not null check (lat between -34 and 5.5),
@@ -305,3 +308,18 @@ alter table public.locais_publicos enable row level security;
 drop policy if exists "local público: todos leem" on public.locais_publicos;
 create policy "local público: todos leem" on public.locais_publicos
   for select using (ativo);
+
+
+-- ----------------------------------------------------------
+-- 8. CACHE DO OPENSTREETMAP (usado pela função vagas-osm)
+-- ----------------------------------------------------------
+-- Guarda, por "quadro" do mapa (0,01° ≈ 1,1 km), os estacionamentos e
+-- vagas na rua do OpenStreetMap. Deixa a busca rápida: a mesma região
+-- não precisa ser consultada de novo por 7 dias. Só a função lê e grava
+-- (com a chave de serviço); o site não acessa esta tabela direto.
+create table if not exists public.cache_osm (
+  quadro         text primary key,
+  elementos      jsonb not null default '[]'::jsonb,
+  atualizado_em  timestamptz not null default now()
+);
+alter table public.cache_osm enable row level security;
