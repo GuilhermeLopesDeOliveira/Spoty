@@ -1,48 +1,111 @@
 // ==========================================
-// SPOTY - VAGAS NO MAPA
+// SPOTY - VAGAS NO MAPA E BUSCA POR DESTINO
 // ==========================================
-// Busca na tabela "estacionamentos" os estacionamentos que estão dentro
-// da área visível do mapa e coloca um pino para cada um.
-// O pino mostra quantas vagas livres o dono informou, com cor:
-//   verde   = bastante vaga | amarelo = poucas | vermelho = lotado
+// Dois modos:
 //
-// Sempre que o mapa é arrastado ou o zoom muda, a lista é atualizada.
-// Depende de: Leaflet, supabaseClient.js e script.js (variável mapaSpoty).
+// 1) SEM DESTINO (ao abrir a página): mostra os estacionamentos
+//    cadastrados no Spoty que estão na área visível do mapa.
+//
+// 2) COM DESTINO: a pessoa escolhe para onde vai (busca de endereço,
+//    toque no mapa ou "Usar minha localização") e a distância máxima.
+//    O Spoty junta três fontes e mostra tudo dentro do raio:
+//      - Estacionamentos cadastrados pelos donos (tabela "estacionamentos")
+//      - Zona Azul e vagas gratuitas conferidas pela equipe ("locais_publicos")
+//      - Estacionamentos e vagas de rua do OpenStreetMap (Overpass API)
+//    Cada opção é classificada em: particular, zona_azul ou gratuita.
+//
+// Depende de: Leaflet, supabaseClient.js e script.js (mapaSpoty).
 
 (function () {
-  const contador = document.getElementById("contadorVagas");
-
-  // Abaixo deste zoom a área fica grande demais para buscar
-  const ZOOM_MINIMO_PARA_BUSCAR = 11;
-
-  // Limite de pinos por busca (protege o banco e o navegador)
-  const LIMITE_DE_PINOS = 200;
-
-  let camadaVagas = null;
-  let esperaMovimento = null;
-  let buscaAtual = 0;
-
   if (typeof mapaSpoty === "undefined" || !mapaSpoty || typeof L === "undefined") {
     return;
   }
 
-  camadaVagas = L.layerGroup().addTo(mapaSpoty);
+  // ---------- Configurações ----------
 
-  // ---------- Funções de apoio ----------
+  const ZOOM_MINIMO_PARA_BUSCAR = 11;
+  const LIMITE_DE_PINOS = 200;
+  const RAIO_PADRAO = 1000; // metros
+  const CATEGORIAS = {
+    particular: { nome: "Particular", letra: "P" },
+    zona_azul: { nome: "Zona Azul", letra: "Z" },
+    gratuita: { nome: "Gratuita", letra: "G" }
+  };
+  // Servidores públicos do OpenStreetMap (se o primeiro falhar, tenta o próximo)
+  const SERVIDORES_OVERPASS = [
+    "https://overpass-api.de/api/interpreter",
+    "https://overpass.kumi.systems/api/interpreter"
+  ];
+
+  // ---------- Elementos da página ----------
+
+  const contador = document.getElementById("contadorVagas");
+  const tituloMapa = document.getElementById("tituloMapa");
+  const destinoBarra = document.getElementById("destinoBarra");
+  const destinoNome = document.getElementById("destinoNome");
+  const mapaDica = document.getElementById("mapaDica");
+  const secaoResultados = document.getElementById("resultados");
+  const listaResultados = document.getElementById("resultadosLista");
+  const tituloResultados = document.getElementById("resultadosTitulo");
+  const botoesRaio = document.querySelectorAll(".raio-escolha button");
+  const botoesFiltro = document.querySelectorAll(".filtros-categoria .filtro");
+
+  // ---------- Estado ----------
+
+  const camadaVagas = L.layerGroup().addTo(mapaSpoty);
+  let destino = null;          // { lat, lng, nome }
+  let raio = RAIO_PADRAO;
+  let filtro = "todas";
+  let resultados = [];         // opções encontradas para o destino atual
+  let pinoDestino = null;
+  let circuloRaio = null;
+  let esperaMovimento = null;
+  let buscaAtual = 0;
+  let ultimosAvisos = [];
+  const pinosPorId = {};
+  const cacheOsm = {};
+
+  // ==========================================
+  // FUNÇÕES DE APOIO
+  // ==========================================
 
   function atualizarContador(texto) {
-    if (contador) {
-      contador.textContent = texto;
-    }
+    if (contador) contador.textContent = texto;
   }
 
-  function corDoPino(livres, total) {
-    if (livres <= 0) return "lotado";
-    if (livres / total <= 0.2) return "poucas";
-    return "livre";
+  function criar(tag, classe, texto) {
+    const el = document.createElement(tag);
+    if (classe) el.className = classe;
+    if (texto !== undefined && texto !== null) el.textContent = texto;
+    return el;
   }
 
-  // "há 5 min", "há 2 h", "há 3 dias"
+  // Distância em metros entre dois pontos (fórmula de Haversine)
+  function distanciaEmMetros(lat1, lng1, lat2, lng2) {
+    const R = 6371000;
+    const rad = Math.PI / 180;
+    const dLat = (lat2 - lat1) * rad;
+    const dLng = (lng2 - lng1) * rad;
+    const a = Math.sin(dLat / 2) ** 2 +
+      Math.cos(lat1 * rad) * Math.cos(lat2 * rad) * Math.sin(dLng / 2) ** 2;
+    return 2 * R * Math.asin(Math.sqrt(a));
+  }
+
+  function formatarDistancia(metros) {
+    if (metros < 1000) return Math.max(10, Math.round(metros / 10) * 10) + " m";
+    return (metros / 1000).toLocaleString("pt-BR", { maximumFractionDigits: 1 }) + " km";
+  }
+
+  function formatarRaio(metros) {
+    return metros < 1000 ? metros + " m" : (metros / 1000) + " km";
+  }
+
+  function formatarPreco(valor) {
+    if (valor === null || valor === undefined) return null;
+    if (Number(valor) === 0) return "Gratuito";
+    return Number(valor).toLocaleString("pt-BR", { style: "currency", currency: "BRL" }) + "/hora";
+  }
+
   function tempoDesde(dataTexto) {
     const minutos = Math.floor((Date.now() - new Date(dataTexto).getTime()) / 60000);
     if (minutos < 1) return "agora mesmo";
@@ -53,52 +116,233 @@
     return "há " + dias + (dias === 1 ? " dia" : " dias");
   }
 
-  function formatarPreco(valor) {
-    if (valor === null || valor === undefined) {
-      return "Preço não informado";
-    }
-    if (Number(valor) === 0) {
-      return "Gratuito";
-    }
-    return Number(valor).toLocaleString("pt-BR", { style: "currency", currency: "BRL" }) + "/hora";
+  // Retângulo que contém o círculo do raio (para filtrar no banco)
+  function caixaDoRaio(lat, lng, metros) {
+    const dLat = metros / 111320;
+    const dLng = metros / (111320 * Math.cos(lat * Math.PI / 180));
+    return { sul: lat - dLat, norte: lat + dLat, oeste: lng - dLng, leste: lng + dLng };
   }
 
-  // Cria um elemento com texto (textContent evita injeção de HTML)
-  function criar(tag, classe, texto) {
-    const el = document.createElement(tag);
-    if (classe) el.className = classe;
-    if (texto !== undefined) el.textContent = texto;
-    return el;
+  // ==========================================
+  // FONTES DE DADOS
+  // ==========================================
+
+  // 1) Estacionamentos cadastrados no Spoty (com vagas livres informadas)
+  async function buscarEstacionamentosSpoty(caixa) {
+    const { data, error } = await supabaseClient
+      .from("estacionamentos")
+      .select("id, nome, endereco, lat, lng, total_vagas, vagas_livres, preco_hora, horario, atualizado_em")
+      .eq("ativo", true)
+      .gte("lat", caixa.sul).lte("lat", caixa.norte)
+      .gte("lng", caixa.oeste).lte("lng", caixa.leste)
+      .limit(LIMITE_DE_PINOS);
+
+    if (error) throw error;
+
+    return data.map(function (est) {
+      return {
+        id: "spoty-" + est.id,
+        categoria: "particular",
+        fonte: "Spoty",
+        nome: est.nome,
+        endereco: est.endereco,
+        lat: est.lat,
+        lng: est.lng,
+        preco: formatarPreco(est.preco_hora),
+        horario: est.horario,
+        vagasLivres: est.vagas_livres,
+        totalVagas: est.total_vagas,
+        atualizadoEm: est.atualizado_em
+      };
+    });
   }
 
-  // Conteúdo do balão que abre ao clicar no pino
-  function montarPopup(est) {
+  // 2) Zona Azul e vagas gratuitas conferidas pela equipe
+  async function buscarLocaisPublicos(caixa) {
+    const { data, error } = await supabaseClient
+      .from("locais_publicos")
+      .select("id, categoria, nome, endereco, lat, lng, total_vagas, preco_texto, regras, conferido_em")
+      .gte("lat", caixa.sul).lte("lat", caixa.norte)
+      .gte("lng", caixa.oeste).lte("lng", caixa.leste)
+      .limit(LIMITE_DE_PINOS);
+
+    // Se a tabela ainda não existir, segue sem ela
+    if (error) {
+      console.warn("locais_publicos indisponível:", error.message);
+      return [];
+    }
+
+    return data.map(function (local) {
+      return {
+        id: "local-" + local.id,
+        categoria: local.categoria,
+        fonte: "Conferido pelo Spoty",
+        nome: local.nome,
+        endereco: local.endereco,
+        lat: local.lat,
+        lng: local.lng,
+        preco: local.categoria === "gratuita" ? "Gratuito" : local.preco_texto,
+        horario: local.regras,
+        totalVagas: local.total_vagas,
+        conferidoEm: local.conferido_em
+      };
+    });
+  }
+
+  // 3) OpenStreetMap: estacionamentos e vagas na rua ao redor do destino
+  function montarConsultaOverpass(lat, lng, metros) {
+    const perto = "(around:" + metros + "," + lat.toFixed(6) + "," + lng.toFixed(6) + ")";
+    return "[out:json][timeout:20];(" +
+      'nwr["amenity"="parking"]' + perto + ";" +
+      'way["highway"][~"^parking:(both|left|right)$"~"."]' + perto + ";" +
+      'way["highway"][~"^parking:lane:(both|left|right)$"~"."]' + perto + ";" +
+      ");out tags center 300;";
+  }
+
+  // Lê as etiquetas de vaga na rua: "parking:both:fee", "parking:condition:right" etc.
+  function etiquetasDeRua(tags) {
+    const valores = [];
+    Object.keys(tags).forEach(function (chave) {
+      if (/^parking:(lane:|condition:)?(both|left|right)(:|$)/.test(chave)) {
+        valores.push(chave + "=" + tags[chave]);
+      }
+    });
+    return valores.join(";");
+  }
+
+  // Decide a categoria de um elemento do OpenStreetMap (ou null para ignorar)
+  function classificarOsm(tags) {
+    const texto = ((tags.name || "") + " " + (tags.operator || "") + " " + (tags.zone || "")).toLowerCase();
+    const pareceZonaAzul = /zona azul|rotativ/.test(texto);
+
+    // Vaga na rua (rua com etiquetas parking:*)
+    if (tags.highway) {
+      const rua = etiquetasDeRua(tags);
+      if (/=(no_parking|no_stopping|no|separate)(;|$)/.test(rua) && !/fee=|condition/.test(rua)) return null;
+      if (/:fee=yes|condition[^=]*=ticket|condition[^=]*=disc|=ticket/.test(rua) || pareceZonaAzul) return "zona_azul";
+      if (/:fee=no|condition[^=]*=free|=free/.test(rua)) return "gratuita";
+      return null; // vaga na rua sem informação de cobrança: não dá para afirmar nada
+    }
+
+    // Estacionamento (amenity=parking)
+    if (tags.access === "private" || tags.access === "no") return null;
+    if (pareceZonaAzul || tags.parking === "street_side" && tags.fee === "yes") return "zona_azul";
+    if (tags.fee === "no") return "gratuita";
+    return "particular";
+  }
+
+  function converterOsm(elemento) {
+    const tags = elemento.tags || {};
+    const categoria = classificarOsm(tags);
+    if (!categoria) return null;
+
+    const lat = elemento.lat !== undefined ? elemento.lat : elemento.center && elemento.center.lat;
+    const lng = elemento.lon !== undefined ? elemento.lon : elemento.center && elemento.center.lon;
+    if (lat === undefined || lng === undefined) return null;
+
+    const ehRua = !!tags.highway;
+    let nome = tags.name || null;
+    if (ehRua) {
+      nome = "Vagas na rua" + (tags.name ? " — " + tags.name : "");
+    } else if (!nome) {
+      nome = categoria === "gratuita" ? "Estacionamento gratuito" : "Estacionamento";
+    }
+
+    let preco = null;
+    if (categoria === "gratuita") preco = "Gratuito";
+    else if (tags.charge) preco = tags.charge;
+    else if (categoria === "particular" && tags.fee === "yes") preco = "Pago (valor não informado)";
+    else if (categoria === "particular") preco = "Cobrança não informada";
+    else if (categoria === "zona_azul") preco = "Rotativo pago — confira a placa";
+
+    const enderecoPartes = [tags["addr:street"], tags["addr:housenumber"]].filter(Boolean);
+
+    return {
+      id: "osm-" + elemento.type + "-" + elemento.id,
+      categoria: categoria,
+      fonte: "OpenStreetMap",
+      nome: nome,
+      endereco: enderecoPartes.length ? enderecoPartes.join(", ") : null,
+      lat: lat,
+      lng: lng,
+      preco: preco,
+      horario: tags.opening_hours || tags["parking:condition:time_interval"] || null,
+      totalVagas: tags.capacity ? parseInt(tags.capacity, 10) || null : null,
+      soClientes: tags.access === "customers"
+    };
+  }
+
+  async function buscarOpenStreetMap(lat, lng, metros) {
+    const chave = lat.toFixed(4) + "," + lng.toFixed(4) + "," + metros;
+    if (cacheOsm[chave]) return cacheOsm[chave];
+
+    const consulta = montarConsultaOverpass(lat, lng, metros);
+
+    for (const servidor of SERVIDORES_OVERPASS) {
+      try {
+        const controle = new AbortController();
+        const tempoLimite = setTimeout(function () { controle.abort(); }, 20000);
+        const resposta = await fetch(servidor, {
+          method: "POST",
+          body: "data=" + encodeURIComponent(consulta),
+          headers: { "Content-Type": "application/x-www-form-urlencoded" },
+          signal: controle.signal
+        });
+        clearTimeout(tempoLimite);
+        if (!resposta.ok) continue;
+
+        const json = await resposta.json();
+        const lista = (json.elements || []).map(converterOsm).filter(Boolean);
+        cacheOsm[chave] = lista;
+        return lista;
+      } catch (erro) {
+        console.warn("OpenStreetMap indisponível em", servidor, erro);
+      }
+    }
+    throw new Error("OpenStreetMap indisponível");
+  }
+
+  // ==========================================
+  // PINOS E BALÕES
+  // ==========================================
+
+  function textoDeVagas(op) {
+    if (op.vagasLivres !== undefined && op.vagasLivres !== null) {
+      return op.vagasLivres <= 0 ? "Lotado no momento" : op.vagasLivres + " de " + op.totalVagas + " vagas livres";
+    }
+    if (op.totalVagas) return op.totalVagas + " vagas (sem informação de ocupação)";
+    return null;
+  }
+
+  function montarPopup(op) {
     const caixa = criar("div", "popup-vaga");
 
-    caixa.appendChild(criar("strong", "popup-vaga-nome", est.nome));
-    caixa.appendChild(criar("span", "popup-vaga-endereco", est.endereco));
-
-    const vagas = criar(
-      "p",
-      "popup-vaga-livres popup-" + corDoPino(est.vagas_livres, est.total_vagas),
-      est.vagas_livres <= 0
-        ? "Lotado no momento"
-        : est.vagas_livres + " de " + est.total_vagas + " vagas livres"
-    );
-    caixa.appendChild(vagas);
-
-    caixa.appendChild(criar("span", "popup-vaga-info", formatarPreco(est.preco_hora)));
-
-    if (est.horario) {
-      caixa.appendChild(criar("span", "popup-vaga-info", est.horario));
+    const selo = criar("span", "selo-categoria selo-" + op.categoria, CATEGORIAS[op.categoria].nome);
+    caixa.appendChild(selo);
+    caixa.appendChild(criar("strong", "popup-vaga-nome", op.nome));
+    if (op.endereco) caixa.appendChild(criar("span", "popup-vaga-endereco", op.endereco));
+    if (op.distancia !== undefined) {
+      caixa.appendChild(criar("span", "popup-vaga-distancia", formatarDistancia(op.distancia) + " do destino"));
     }
 
-    caixa.appendChild(
-      criar("small", "popup-vaga-atualizado", "Informado pelo estacionamento " + tempoDesde(est.atualizado_em))
-    );
+    const vagas = textoDeVagas(op);
+    if (vagas) {
+      const classe = op.vagasLivres === undefined || op.vagasLivres === null
+        ? "popup-vaga-info"
+        : "popup-vaga-livres " + (op.vagasLivres <= 0 ? "popup-lotado" : op.vagasLivres / op.totalVagas <= 0.2 ? "popup-poucas" : "popup-livre");
+      caixa.appendChild(criar("p", classe, vagas));
+    }
+    if (op.preco) caixa.appendChild(criar("span", "popup-vaga-info", op.preco));
+    if (op.horario) caixa.appendChild(criar("span", "popup-vaga-info", op.horario));
+    if (op.soClientes) caixa.appendChild(criar("span", "popup-vaga-info", "Só para clientes do local"));
+
+    let origem = "Fonte: " + op.fonte;
+    if (op.atualizadoEm) origem = "Informado pelo estacionamento " + tempoDesde(op.atualizadoEm);
+    if (op.conferidoEm) origem = "Conferido pelo Spoty em " + new Date(op.conferidoEm + "T12:00:00").toLocaleDateString("pt-BR");
+    caixa.appendChild(criar("small", "popup-vaga-atualizado", origem));
 
     const rota = criar("a", "popup-vaga-rota", "Como chegar");
-    rota.href = "https://www.google.com/maps/dir/?api=1&destination=" + est.lat + "," + est.lng;
+    rota.href = "https://www.google.com/maps/dir/?api=1&destination=" + op.lat + "," + op.lng;
     rota.target = "_blank";
     rota.rel = "noopener";
     caixa.appendChild(rota);
@@ -106,81 +350,373 @@
     return caixa;
   }
 
-  function criarPino(est) {
-    const cor = corDoPino(est.vagas_livres, est.total_vagas);
-    const numero = est.vagas_livres > 99 ? "99+" : String(est.vagas_livres);
+  function criarPino(op) {
+    let texto = CATEGORIAS[op.categoria].letra;
+    let extra = "";
+    if (op.vagasLivres !== undefined && op.vagasLivres !== null) {
+      texto = op.vagasLivres > 99 ? "99+" : String(op.vagasLivres);
+      if (op.vagasLivres <= 0) extra = " pino-esgotado";
+    }
 
     const icone = L.divIcon({
-      className: "pino-vaga pino-" + cor,
-      html: "<span><b>" + numero + "</b></span>",
+      className: "pino-vaga pino-" + op.categoria + extra,
+      html: "<span><b>" + texto + "</b></span>",
       iconSize: [36, 36],
       iconAnchor: [18, 36],
       popupAnchor: [0, -34]
     });
 
-    return L.marker([est.lat, est.lng], {
+    const pino = L.marker([op.lat, op.lng], {
       icon: icone,
-      title: est.nome,
-      alt: est.nome + ": " + est.vagas_livres + " vagas livres"
-    }).bindPopup(montarPopup(est));
+      title: op.nome,
+      alt: CATEGORIAS[op.categoria].nome + ": " + op.nome
+    }).bindPopup(montarPopup(op));
+
+    pinosPorId[op.id] = pino;
+    return pino;
   }
 
-  // ---------- Busca no banco ----------
+  // ==========================================
+  // MODO 1: SEM DESTINO (área visível do mapa)
+  // ==========================================
 
   async function carregarVagasDaArea() {
+    if (destino) return;
+
     if (mapaSpoty.getZoom() < ZOOM_MINIMO_PARA_BUSCAR) {
       camadaVagas.clearLayers();
       atualizarContador("Aproxime o mapa para ver as vagas");
       return;
     }
 
-    // Se o usuário mexer no mapa várias vezes seguidas, só a última busca vale
     const minhaBusca = ++buscaAtual;
     const area = mapaSpoty.getBounds();
-
     atualizarContador("Procurando vagas...");
 
-    const { data, error } = await supabaseClient
-      .from("estacionamentos")
-      .select("id, nome, endereco, lat, lng, total_vagas, vagas_livres, preco_hora, horario, atualizado_em")
-      .eq("ativo", true)
-      .gte("lat", area.getSouth())
-      .lte("lat", area.getNorth())
-      .gte("lng", area.getWest())
-      .lte("lng", area.getEast())
-      .order("vagas_livres", { ascending: false })
-      .limit(LIMITE_DE_PINOS);
-
-    if (minhaBusca !== buscaAtual) {
+    let lista;
+    try {
+      lista = await buscarEstacionamentosSpoty({
+        sul: area.getSouth(), norte: area.getNorth(), oeste: area.getWest(), leste: area.getEast()
+      });
+    } catch (erro) {
+      console.error("Erro ao carregar vagas:", erro);
+      if (minhaBusca === buscaAtual) atualizarContador("Não foi possível carregar as vagas");
       return;
     }
 
-    if (error) {
-      console.error("Erro ao carregar vagas:", error);
-      atualizarContador("Não foi possível carregar as vagas");
-      return;
-    }
+    if (minhaBusca !== buscaAtual || destino) return;
 
     camadaVagas.clearLayers();
-    data.forEach(function (est) {
-      criarPino(est).addTo(camadaVagas);
-    });
+    lista.forEach(function (op) { criarPino(op).addTo(camadaVagas); });
 
-    if (data.length === 0) {
-      atualizarContador("Nenhum estacionamento nesta área ainda");
+    if (lista.length === 0) {
+      atualizarContador("Nenhum estacionamento do Spoty nesta área");
     } else {
-      const comVaga = data.filter(function (est) { return est.vagas_livres > 0; }).length;
+      const comVaga = lista.filter(function (op) { return op.vagasLivres > 0; }).length;
       atualizarContador(
-        data.length + (data.length === 1 ? " estacionamento" : " estacionamentos") +
-        " · " + comVaga + " com vaga"
+        lista.length + (lista.length === 1 ? " estacionamento" : " estacionamentos") + " · " + comVaga + " com vaga"
       );
     }
   }
 
-  // Espera o mapa parar de se mexer antes de buscar (evita uma busca por pixel)
   mapaSpoty.on("moveend", function () {
+    if (destino) return;
     clearTimeout(esperaMovimento);
     esperaMovimento = setTimeout(carregarVagasDaArea, 350);
+  });
+
+  // ==========================================
+  // MODO 2: COM DESTINO E RAIO
+  // ==========================================
+
+  function desenharDestinoERaio() {
+    if (pinoDestino) pinoDestino.remove();
+    if (circuloRaio) circuloRaio.remove();
+
+    // Tira o pino antigo do script.js (busca/GPS), o destino tem o seu próprio
+    if (typeof marcadorSpoty !== "undefined" && marcadorSpoty) {
+      marcadorSpoty.remove();
+      marcadorSpoty = null;
+    }
+    if (typeof circuloPrecisao !== "undefined" && circuloPrecisao) {
+      circuloPrecisao.remove();
+      circuloPrecisao = null;
+    }
+
+    circuloRaio = L.circle([destino.lat, destino.lng], {
+      radius: raio,
+      color: "#1E6FEB",
+      weight: 2,
+      dashArray: "6 6",
+      fillColor: "#1E6FEB",
+      fillOpacity: 0.07,
+      interactive: false
+    }).addTo(mapaSpoty);
+
+    pinoDestino = L.marker([destino.lat, destino.lng], {
+      icon: L.divIcon({
+        className: "pino-destino",
+        html: "<span></span>",
+        iconSize: [26, 26],
+        iconAnchor: [13, 13]
+      }),
+      title: "Destino: " + destino.nome,
+      zIndexOffset: 1000
+    }).addTo(mapaSpoty);
+
+    mapaSpoty.fitBounds(circuloRaio.getBounds(), { padding: [16, 16] });
+  }
+
+  async function buscarPertoDoDestino() {
+    const minhaBusca = ++buscaAtual;
+    const caixa = caixaDoRaio(destino.lat, destino.lng, raio);
+
+    camadaVagas.clearLayers();
+    atualizarContador("Procurando opções...");
+    mostrarCarregandoLista();
+
+    const [spoty, locais, osm] = await Promise.allSettled([
+      buscarEstacionamentosSpoty(caixa),
+      buscarLocaisPublicos(caixa),
+      buscarOpenStreetMap(destino.lat, destino.lng, raio)
+    ]);
+
+    if (minhaBusca !== buscaAtual) return;
+
+    const avisos = [];
+    if (spoty.status === "rejected") avisos.push("Os estacionamentos do Spoty não carregaram agora.");
+    if (osm.status === "rejected") avisos.push("O OpenStreetMap não respondeu, então vagas gratuitas e de rua podem estar faltando. Tente de novo em instantes.");
+
+    const doSpoty = spoty.status === "fulfilled" ? spoty.value : [];
+    const conferidos = locais.status === "fulfilled" ? locais.value : [];
+    const doOsm = osm.status === "fulfilled" ? osm.value : [];
+
+    // Junta tudo, calcula a distância e fica só com o que está dentro do raio
+    const proprios = doSpoty.concat(conferidos);
+    const todos = proprios.concat(
+      // Ignora pontos do OpenStreetMap que já temos cadastrados (mesma categoria a menos de 40 m)
+      doOsm.filter(function (o) {
+        return !proprios.some(function (p) {
+          return p.categoria === o.categoria && distanciaEmMetros(p.lat, p.lng, o.lat, o.lng) < 40;
+        });
+      })
+    );
+
+    resultados = todos
+      .map(function (op) {
+        op.distancia = distanciaEmMetros(destino.lat, destino.lng, op.lat, op.lng);
+        return op;
+      })
+      .filter(function (op) { return op.distancia <= raio; })
+      .sort(function (a, b) { return a.distancia - b.distancia; })
+      .slice(0, LIMITE_DE_PINOS);
+
+    resultados.forEach(function (op) { criarPino(op); });
+    aplicarFiltro(avisos);
+  }
+
+  function aplicarFiltro(avisos) {
+    if (avisos) ultimosAvisos = avisos;
+    camadaVagas.clearLayers();
+
+    const visiveis = resultados.filter(function (op) {
+      return filtro === "todas" || op.categoria === filtro;
+    });
+    visiveis.forEach(function (op) { pinosPorId[op.id].addTo(camadaVagas); });
+
+    // Contagem por categoria nos botões de filtro
+    const contar = function (cat) {
+      return resultados.filter(function (op) { return op.categoria === cat; }).length;
+    };
+    document.getElementById("contaTodas").textContent = resultados.length;
+    document.getElementById("contaParticular").textContent = contar("particular");
+    document.getElementById("contaZona_azul").textContent = contar("zona_azul");
+    document.getElementById("contaGratuita").textContent = contar("gratuita");
+
+    atualizarContador(
+      resultados.length === 0
+        ? "Nenhuma opção até " + formatarRaio(raio)
+        : resultados.length + (resultados.length === 1 ? " opção" : " opções") + " até " + formatarRaio(raio)
+    );
+
+    tituloResultados.textContent = resultados.length === 0
+      ? "Nenhuma opção até " + formatarRaio(raio) + " do destino"
+      : resultados.length + (resultados.length === 1 ? " opção" : " opções") + " até " + formatarRaio(raio) + " do destino";
+
+    montarLista(visiveis, ultimosAvisos);
+  }
+
+  // ==========================================
+  // LISTA DE RESULTADOS
+  // ==========================================
+
+  function mostrarCarregandoLista() {
+    secaoResultados.hidden = false;
+    listaResultados.innerHTML = "";
+    listaResultados.appendChild(criar("p", "resultados-vazio", "Procurando estacionamentos, Zona Azul e vagas gratuitas..."));
+  }
+
+  function montarLista(visiveis, avisos) {
+    secaoResultados.hidden = false;
+    listaResultados.innerHTML = "";
+
+    avisos.forEach(function (aviso) {
+      listaResultados.appendChild(criar("p", "resultados-aviso", aviso));
+    });
+
+    if (visiveis.length === 0) {
+      const vazio = criar("div", "resultados-vazio");
+      vazio.appendChild(criar("strong", "", resultados.length === 0
+        ? "Não encontramos opções dentro de " + formatarRaio(raio) + "."
+        : "Nenhuma opção desta categoria dentro de " + formatarRaio(raio) + "."));
+      vazio.appendChild(criar("span", "", raio < 5000
+        ? "Tente aumentar a distância máxima."
+        : "Os dados desta região ainda são poucos. Se você conhece um estacionamento aqui, ele pode se cadastrar no Spoty."));
+      listaResultados.appendChild(vazio);
+      return;
+    }
+
+    visiveis.forEach(function (op) {
+      listaResultados.appendChild(montarCartao(op));
+    });
+  }
+
+  function montarCartao(op) {
+    const cartao = criar("article", "resultado resultado-" + op.categoria);
+
+    const icone = criar("div", "resultado-icone", CATEGORIAS[op.categoria].letra);
+    icone.setAttribute("aria-hidden", "true");
+
+    const corpo = criar("div", "resultado-corpo");
+    const topo = criar("div", "resultado-topo");
+    topo.appendChild(criar("span", "selo-categoria selo-" + op.categoria, CATEGORIAS[op.categoria].nome));
+    topo.appendChild(criar("span", "resultado-distancia", formatarDistancia(op.distancia)));
+    corpo.appendChild(topo);
+    corpo.appendChild(criar("strong", "resultado-nome", op.nome));
+    if (op.endereco) corpo.appendChild(criar("span", "resultado-endereco", op.endereco));
+
+    const detalhes = criar("div", "resultado-detalhes");
+    const vagas = textoDeVagas(op);
+    if (vagas) {
+      const chip = criar("span", "resultado-chip", vagas);
+      if (op.vagasLivres !== undefined && op.vagasLivres !== null) {
+        chip.classList.add(op.vagasLivres <= 0 ? "chip-lotado" : "chip-livre");
+      }
+      detalhes.appendChild(chip);
+    }
+    if (op.preco) detalhes.appendChild(criar("span", "resultado-chip", op.preco));
+    if (op.horario) detalhes.appendChild(criar("span", "resultado-chip", op.horario));
+    if (op.soClientes) detalhes.appendChild(criar("span", "resultado-chip", "Só clientes"));
+    if (detalhes.children.length) corpo.appendChild(detalhes);
+
+    corpo.appendChild(criar("small", "resultado-fonte", "Fonte: " + op.fonte));
+
+    const acoes = criar("div", "resultado-acoes");
+    const verNoMapa = criar("button", "resultado-ver", "Ver no mapa");
+    verNoMapa.type = "button";
+    verNoMapa.addEventListener("click", function () {
+      mapaSpoty.flyTo([op.lat, op.lng], 17, { duration: 0.8 });
+      pinosPorId[op.id].openPopup();
+      document.getElementById("vagas").scrollIntoView({ behavior: "smooth", block: "center" });
+    });
+    const rota = criar("a", "resultado-rota", "Como chegar");
+    rota.href = "https://www.google.com/maps/dir/?api=1&destination=" + op.lat + "," + op.lng;
+    rota.target = "_blank";
+    rota.rel = "noopener";
+    acoes.appendChild(verNoMapa);
+    acoes.appendChild(rota);
+
+    cartao.appendChild(icone);
+    cartao.appendChild(corpo);
+    cartao.appendChild(acoes);
+    return cartao;
+  }
+
+  // ==========================================
+  // DEFINIR / LIMPAR DESTINO
+  // ==========================================
+
+  // Usada pela busca de endereço e pelo GPS (script.js) e pelo toque no mapa
+  window.definirDestino = function (lat, lng, nome) {
+    destino = { lat: lat, lng: lng, nome: nome || "Ponto escolhido no mapa" };
+
+    destinoNome.textContent = destino.nome;
+    destinoBarra.hidden = false;
+    if (tituloMapa) tituloMapa.textContent = "Perto do destino";
+    if (mapaDica) mapaDica.textContent = "Toque em outro ponto do mapa para mudar o destino.";
+
+    desenharDestinoERaio();
+    buscarPertoDoDestino();
+  };
+
+  function limparDestino() {
+    destino = null;
+    resultados = [];
+    buscaAtual++;
+    if (pinoDestino) pinoDestino.remove();
+    if (circuloRaio) circuloRaio.remove();
+    pinoDestino = null;
+    circuloRaio = null;
+    destinoBarra.hidden = true;
+    secaoResultados.hidden = true;
+    if (tituloMapa) tituloMapa.textContent = "Vagas próximas";
+    if (mapaDica) mapaDica.textContent = "Busque um endereço ou toque no mapa para escolher o seu destino.";
+    carregarVagasDaArea();
+  }
+
+  document.getElementById("destinoLimpar").addEventListener("click", limparDestino);
+
+  // Toque no mapa = escolher destino ali
+  mapaSpoty.on("click", function (evento) {
+    const lat = evento.latlng.lat;
+    const lng = evento.latlng.lng;
+    window.definirDestino(lat, lng, "Ponto escolhido no mapa");
+
+    // Descobre o endereço do ponto para mostrar um nome melhor
+    fetch("https://nominatim.openstreetmap.org/reverse?format=json&zoom=17&lat=" + lat + "&lon=" + lng,
+      { headers: { "Accept-Language": "pt-BR" } })
+      .then(function (r) { return r.json(); })
+      .then(function (dados) {
+        if (!destino || destino.lat !== lat || destino.lng !== lng || !dados || !dados.address) return;
+        const a = dados.address;
+        const nome = dados.name || [a.road, a.house_number].filter(Boolean).join(", ") || a.suburb;
+        if (nome) {
+          destino.nome = nome;
+          destinoNome.textContent = nome;
+        }
+      })
+      .catch(function () { /* sem nome, tudo bem */ });
+  });
+
+  // Escolha do raio
+  botoesRaio.forEach(function (botao) {
+    botao.addEventListener("click", function () {
+      raio = Number(botao.dataset.raio);
+      botoesRaio.forEach(function (b) {
+        const ativo = b === botao;
+        b.classList.toggle("ativo", ativo);
+        b.setAttribute("aria-checked", ativo ? "true" : "false");
+      });
+      if (destino) {
+        desenharDestinoERaio();
+        buscarPertoDoDestino();
+      } else {
+        mostrarToast("Agora escolha o destino: busque um endereço ou toque no mapa.");
+      }
+    });
+  });
+
+  // Filtro por categoria
+  botoesFiltro.forEach(function (botao) {
+    botao.addEventListener("click", function () {
+      filtro = botao.dataset.categoria;
+      botoesFiltro.forEach(function (b) {
+        const ativo = b === botao;
+        b.classList.toggle("ativo", ativo);
+        b.setAttribute("aria-pressed", ativo ? "true" : "false");
+      });
+      aplicarFiltro();
+    });
   });
 
   // ---------- Abrir o mapa num ponto vindo do link ----------

@@ -48,7 +48,10 @@
         </a>
 
         <a href="html/editar-informacoes.html" class="user-dropdown-item" onclick="transicaoPagina(event, this.href)">
-          Editar informações
+          Meu perfil
+        </a>
+        <a href="html/seguranca.html" class="user-dropdown-item" onclick="transicaoPagina(event, this.href)">
+          Login e segurança
         </a>
         <button class="user-dropdown-item" onclick="sair()">Sair</button>
       </div>
@@ -84,11 +87,56 @@
 
       <div class="hero-card">
         <div class="map-top">
-          <span>Vagas próximas</span>
+          <span id="tituloMapa">Vagas próximas</span>
           <b id="contadorVagas" aria-live="polite">Carregando mapa...</b>
         </div>
+
+        <!-- Destino escolhido (aparece depois da busca ou de um toque no mapa) -->
+        <div class="destino-barra" id="destinoBarra" hidden>
+          <span class="destino-icone" aria-hidden="true">📍</span>
+          <span class="destino-texto">
+            <small>Destino</small>
+            <strong id="destinoNome">—</strong>
+          </span>
+          <button type="button" class="destino-limpar" id="destinoLimpar" aria-label="Limpar destino">✕</button>
+        </div>
+
+        <!-- Distância máxima até o destino -->
+        <div class="raio-escolha" role="radiogroup" aria-label="Distância máxima do destino">
+          <span>Até</span>
+          <button type="button" role="radio" aria-checked="false" data-raio="500">500 m</button>
+          <button type="button" role="radio" aria-checked="true" data-raio="1000" class="ativo">1 km</button>
+          <button type="button" role="radio" aria-checked="false" data-raio="2000">2 km</button>
+          <button type="button" role="radio" aria-checked="false" data-raio="5000">5 km</button>
+        </div>
+
         <div class="map" id="mapaReal"></div>
+        <p class="map-dica" id="mapaDica">Busque um endereço ou toque no mapa para escolher o seu destino.</p>
       </div>
+    </section>
+
+    <!-- Resultados da busca por destino (montados pelo mapa-vagas.js) -->
+    <section class="resultados" id="resultados" hidden>
+      <div class="resultados-topo">
+        <div>
+          <span class="eyebrow">Perto do seu destino</span>
+          <h2 id="resultadosTitulo">Opções de estacionamento</h2>
+        </div>
+        <div class="filtros-categoria" role="group" aria-label="Filtrar por tipo de vaga">
+          <button type="button" class="filtro ativo" data-categoria="todas" aria-pressed="true">Todas <b id="contaTodas">0</b></button>
+          <button type="button" class="filtro filtro-particular" data-categoria="particular" aria-pressed="false"><i aria-hidden="true">P</i> Particular <b id="contaParticular">0</b></button>
+          <button type="button" class="filtro filtro-zona_azul" data-categoria="zona_azul" aria-pressed="false"><i aria-hidden="true">Z</i> Zona Azul <b id="contaZona_azul">0</b></button>
+          <button type="button" class="filtro filtro-gratuita" data-categoria="gratuita" aria-pressed="false"><i aria-hidden="true">G</i> Gratuita <b id="contaGratuita">0</b></button>
+        </div>
+      </div>
+
+      <div class="resultados-lista" id="resultadosLista" aria-live="polite"></div>
+
+      <p class="resultados-nota">
+        <strong>Sobre os dados:</strong> vagas livres só aparecem para estacionamentos cadastrados no Spoty, informadas pelo próprio dono.
+        Zona Azul e vagas gratuitas vêm do OpenStreetMap (mapa colaborativo) e de locais conferidos pela equipe do Spoty, sem contagem de vagas em tempo real.
+        Sempre confira a sinalização no local.
+      </p>
     </section>
 
     <section class="depoimentos-section" id="depoimentos">

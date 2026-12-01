@@ -1,199 +1,140 @@
 // ==========================================
-// SPOTY - EDITAR INFORMAÇÕES DO USUÁRIO
+// SPOTY - MEU PERFIL
 // ==========================================
+// Só dados pessoais (nome, usuário e telefone).
+// E-mail e senha ficam na página "Login e segurança" (seguranca.html),
+// que pede a senha atual antes de qualquer troca.
 
-const editarForm = document.getElementById("editarForm");
+const perfilForm = document.getElementById("perfilForm");
 const nomeEditar = document.getElementById("nomeEditar");
 const usuarioEditar = document.getElementById("usuarioEditar");
-const emailEditar = document.getElementById("emailEditar");
 const telefoneEditar = document.getElementById("telefoneEditar");
-const senhaEditar = document.getElementById("senhaEditar");
+const botaoSalvar = document.getElementById("salvarPerfil");
+const botaoDesfazer = document.getElementById("desfazerPerfil");
+const statusPerfil = document.getElementById("statusPerfil");
 
-// Deixa a primeira letra de cada nome maiúscula
-// Ex.: "lucas silva PIRES" -> "Lucas Silva Pires"
+let contaAtual = null;
+let valoresSalvos = null;
+
+// "lucas silva PIRES" -> "Lucas Silva Pires"
 function deixarIniciaisMaiusculas(nome) {
-  const palavras = nome.trim().split(/\s+/);
-
-  const palavrasFormatadas = palavras.map(function (palavra) {
-    const primeiraLetra = palavra.charAt(0).toUpperCase();
-    const restante = palavra.slice(1).toLowerCase();
-    return primeiraLetra + restante;
-  });
-
-  return palavrasFormatadas.join(" ");
+  return nome.trim().split(/\s+/).map(function (palavra) {
+    return palavra.charAt(0).toUpperCase() + palavra.slice(1).toLowerCase();
+  }).join(" ");
 }
 
-// ==========================================
-// CARREGA OS DADOS DO USUÁRIO LOGADO
-// ==========================================
+function formatarTelefone(texto) {
+  let valor = texto.replace(/\D/g, "").slice(0, 11);
 
-async function carregarUsuarioLogado() {
-  const { data: { session } } = await supabaseClient.auth.getSession();
+  if (valor.length > 10) return valor.replace(/(\d{2})(\d{5})(\d{4})/, "($1) $2-$3");
+  if (valor.length > 6) return valor.replace(/(\d{2})(\d{4})(\d+)/, "($1) $2-$3");
+  if (valor.length > 2) return valor.replace(/(\d{2})(\d+)/, "($1) $2");
+  if (valor.length > 0) return "(" + valor;
+  return valor;
+}
 
-  // Se ninguém estiver conectado, volta para a tela de login
-  if (!session) {
-    window.location.href = "login.html";
+function valoresDoFormulario() {
+  return {
+    nome: nomeEditar.value.trim(),
+    usuario: usuarioEditar.value.trim().replace(/^@/, ""),
+    telefone: telefoneEditar.value.trim()
+  };
+}
+
+function preencher(valores) {
+  nomeEditar.value = valores.nome || "";
+  usuarioEditar.value = valores.usuario || "";
+  telefoneEditar.value = valores.telefone || "";
+  atualizarBotoes();
+}
+
+// Só deixa salvar quando algo mudou
+function atualizarBotoes() {
+  if (!valoresSalvos) return;
+  const atual = valoresDoFormulario();
+  const mudou = atual.nome !== valoresSalvos.nome ||
+    atual.usuario !== (valoresSalvos.usuario || "") ||
+    atual.telefone !== (valoresSalvos.telefone || "");
+
+  botaoSalvar.disabled = !mudou;
+  botaoDesfazer.disabled = !mudou;
+  if (mudou) mostrarStatus(statusPerfil, "Alterações não salvas", "pendente");
+  else if (statusPerfil.classList.contains("conta-status-pendente")) mostrarStatus(statusPerfil, "");
+}
+
+contaPronta.then(function (conta) {
+  if (!conta) return;
+  contaAtual = conta;
+  valoresSalvos = {
+    nome: conta.perfil.nome,
+    usuario: conta.perfil.usuario || "",
+    telefone: conta.perfil.telefone || ""
+  };
+  preencher(valoresSalvos);
+});
+
+telefoneEditar.addEventListener("input", function () {
+  telefoneEditar.value = formatarTelefone(telefoneEditar.value);
+});
+
+[nomeEditar, usuarioEditar, telefoneEditar].forEach(function (campo) {
+  campo.addEventListener("input", atualizarBotoes);
+});
+
+botaoDesfazer.addEventListener("click", function () {
+  preencher(valoresSalvos);
+  mostrarStatus(statusPerfil, "");
+});
+
+perfilForm.addEventListener("submit", async function (event) {
+  event.preventDefault();
+  if (!contaAtual) return;
+
+  const novos = valoresDoFormulario();
+
+  if (novos.nome.length < 2) {
+    mostrarToast("Digite seu nome completo.");
+    nomeEditar.focus();
     return;
   }
 
-  const { data: perfil, error } = await supabaseClient
+  if (novos.usuario !== valoresSalvos.usuario && !/^[a-zA-Z0-9._]{3,30}$/.test(novos.usuario)) {
+    mostrarToast("O nome de usuário deve ter de 3 a 30 letras, números, ponto ou sublinhado.");
+    usuarioEditar.focus();
+    return;
+  }
+
+  if (novos.telefone.replace(/\D/g, "").length < 10) {
+    mostrarToast("Digite um telefone com DDD.");
+    telefoneEditar.focus();
+    return;
+  }
+
+  novos.nome = deixarIniciaisMaiusculas(novos.nome);
+
+  botaoSalvar.disabled = true;
+  mostrarStatus(statusPerfil, "Salvando...");
+
+  const { error } = await supabaseClient
     .from("profiles")
-    .select("nome, usuario, telefone")
-    .eq("id", session.user.id)
-    .maybeSingle();
+    .update(novos)
+    .eq("id", contaAtual.session.user.id);
 
-  if (error || !perfil) {
-    mostrarToast("Não foi possível carregar seus dados.");
+  if (error) {
+    console.error("Erro ao salvar perfil:", error);
+    botaoSalvar.disabled = false;
+    if (error.code === "23505") {
+      mostrarStatus(statusPerfil, "Esse nome de usuário já está em uso.", "erro");
+      usuarioEditar.focus();
+    } else {
+      mostrarStatus(statusPerfil, "Não foi possível salvar. Tente de novo.", "erro");
+    }
     return;
   }
 
-  const iniciais = pegarIniciais(perfil.nome);
-
-  document.getElementById("avatarEditar").textContent = iniciais;
-  document.getElementById("nomeAtual").textContent = perfil.nome;
-  document.getElementById("emailAtual").textContent = session.user.email;
-
-  nomeEditar.value = perfil.nome;
-  usuarioEditar.value = perfil.usuario || "";
-  emailEditar.value = session.user.email;
-  telefoneEditar.value = perfil.telefone || "";
-}
-
-carregarUsuarioLogado();
-
-// ==========================================
-// FORMATAR TELEFONE
-// ==========================================
-
-if (telefoneEditar) {
-  telefoneEditar.addEventListener("input", function () {
-    let valor = telefoneEditar.value.replace(/\D/g, "");
-
-    if (valor.length > 11) {
-      valor = valor.slice(0, 11);
-    }
-
-    if (valor.length > 10) {
-      valor = valor.replace(/(\d{2})(\d{5})(\d{4})/, "($1) $2-$3");
-    } else if (valor.length > 6) {
-      valor = valor.replace(/(\d{2})(\d{4})(\d+)/, "($1) $2-$3");
-    } else if (valor.length > 2) {
-      valor = valor.replace(/(\d{2})(\d+)/, "($1) $2");
-    } else if (valor.length > 0) {
-      valor = valor.replace(/(\d+)/, "($1");
-    }
-
-    telefoneEditar.value = valor;
-  });
-}
-
-// ==========================================
-// SALVAR ALTERAÇÕES
-// ==========================================
-
-if (editarForm) {
-  editarForm.addEventListener("submit", async function (event) {
-    event.preventDefault();
-
-    const novoNomeDigitado = nomeEditar.value.trim();
-    const novoUsuario = usuarioEditar.value.trim();
-    const novoEmail = emailEditar.value.trim();
-    const novoTelefone = telefoneEditar.value.trim();
-    const novaSenha = senhaEditar.value;
-
-    if (novoNomeDigitado === "") {
-      mostrarToast("Digite seu nome completo.");
-      return;
-    }
-
-    if (novoUsuario === "") {
-      mostrarToast("Digite seu nome de usuário.");
-      return;
-    }
-
-    if (novoEmail === "") {
-      mostrarToast("Digite seu e-mail.");
-      return;
-    }
-
-    if (novoTelefone === "") {
-      mostrarToast("Digite seu telefone.");
-      return;
-    }
-
-    if (novaSenha !== "" && novaSenha.length < 6) {
-      mostrarToast("A nova senha deve ter pelo menos 6 caracteres.");
-      return;
-    }
-
-    // Deixa o nome com a primeira letra de cada palavra maiúscula
-    const novoNome = deixarIniciaisMaiusculas(novoNomeDigitado);
-
-    const { data: { session } } = await supabaseClient.auth.getSession();
-
-    if (!session) {
-      window.location.href = "login.html";
-      return;
-    }
-
-    const botaoSalvar = editarForm.querySelector("button[type='submit']");
-    if (botaoSalvar) botaoSalvar.disabled = true;
-
-    // 1) Atualiza nome, usuário e telefone na tabela profiles
-    const { error: erroPerfil } = await supabaseClient
-      .from("profiles")
-      .update({
-        nome: novoNome,
-        usuario: novoUsuario,
-        telefone: novoTelefone
-      })
-      .eq("id", session.user.id);
-
-    if (erroPerfil) {
-      if (erroPerfil.message.includes("duplicate") || erroPerfil.code === "23505") {
-        mostrarToast("Esse nome de usuário já está sendo usado por outra conta.");
-      } else {
-        mostrarToast("Não foi possível salvar seus dados.");
-      }
-      if (botaoSalvar) botaoSalvar.disabled = false;
-      return;
-    }
-
-    // 2) Se o e-mail ou a senha mudaram, atualiza no Supabase Auth
-    const dadosAuthParaAtualizar = {};
-
-    if (novoEmail.toLowerCase() !== session.user.email.toLowerCase()) {
-      dadosAuthParaAtualizar.email = novoEmail;
-    }
-
-    if (novaSenha !== "") {
-      dadosAuthParaAtualizar.password = novaSenha;
-    }
-
-    if (Object.keys(dadosAuthParaAtualizar).length > 0) {
-      const { error: erroAuth } = await supabaseClient.auth.updateUser(dadosAuthParaAtualizar);
-
-      if (erroAuth) {
-        if (erroAuth.message.includes("already registered")) {
-          mostrarToast("Esse e-mail já está sendo usado por outra conta.");
-        } else {
-          mostrarToast("Dados salvos, mas houve um erro ao atualizar e-mail/senha.");
-        }
-        if (botaoSalvar) botaoSalvar.disabled = false;
-        return;
-      }
-
-      if (dadosAuthParaAtualizar.email) {
-        mostrarToast("Informações atualizadas! Confira seu novo e-mail para confirmar a troca.");
-      } else {
-        mostrarToast("Informações atualizadas com sucesso!");
-      }
-    } else {
-      mostrarToast("Informações atualizadas com sucesso!");
-    }
-
-    setTimeout(function () {
-      window.location.href = "../index.html";
-    }, 1200);
-  });
-}
+  valoresSalvos = novos;
+  contaAtual.perfil = Object.assign({}, contaAtual.perfil, novos);
+  preencher(novos);
+  atualizarTopoDaConta(contaAtual);
+  mostrarStatus(statusPerfil, "✓ Alterações salvas", "ok");
+});
