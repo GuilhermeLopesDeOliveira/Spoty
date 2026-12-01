@@ -3,6 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="theme-color" content="#0B1E33">
   <title>Central de ajuda — Spoty</title>
   <link rel="icon" type="image/png" href="../imagens/logo.png">
   <link rel="stylesheet" href="../css/style.css">
@@ -12,83 +13,73 @@
   <div class="page-transition active" aria-hidden="true"></div>
 
   <header class="header">
-    <a class="logo" href="../index.html" onclick="transicaoPagina(event, this.href)">Spoty</a>
-    <nav>
+    <a class="logo" href="../index.html" onclick="transicaoPagina(event, this.href)" aria-label="Spoty, página inicial">Spoty</a>
+    <nav aria-label="Principal">
       <a href="../index.html#vagas">Buscar vagas</a>
-      <a href="../index.html#depoimentos">Depoimentos</a>
+      <a href="../index.html#tipos">Tipos de vaga</a>
       <a href="../index.html#como-funciona">Como funciona</a>
+      <a href="central-ajuda.html" onclick="transicaoPagina(event, this.href)">Ajuda</a>
     </nav>
-    <a href="cadastro.html" class="header-btn" onclick="transicaoPagina(event, this.href)">Cadastre-se</a>
+
+    <div class="header-actions" id="headerActionsDeslogado">
+      <a href="login.html" class="btn-texto" onclick="transicaoPagina(event, this.href)">Entrar</a>
+      <a href="cadastro.html" class="btn-principal btn-pequeno" onclick="transicaoPagina(event, this.href)">Criar conta</a>
+    </div>
+
+    <a href="editar-informacoes.html" class="user-avatar" id="userMenuLogado" style="display: none;"
+       title="Meu perfil" aria-label="Abrir meu perfil" onclick="transicaoPagina(event, this.href)">--</a>
   </header>
 
   <main>
     <section class="section">
       <div class="section-heading">
-        <span class="eyebrow">Suporte</span>
         <h1>Central de ajuda</h1>
-        <p>Reunimos as dúvidas mais comuns sobre o Spoty. Não encontrou o que precisa? Fale com a gente.</p>
+        <p>As dúvidas mais comuns sobre o Spoty. Não achou o que procura? <a href="fale-conosco.html" onclick="transicaoPagina(event, this.href)">Fale com a equipe</a>.</p>
       </div>
 
       <div class="faq-list">
-        <div class="faq-item">
-          <strong>Como faço para buscar vagas próximas de mim?</strong>
-          <p>Digite um endereço ou região na busca da página inicial, ou toque em "Usar minha localização" para ver as vagas mais próximas de onde você está.</p>
-        </div>
+        <details class="faq-item">
+          <summary>Como faço para buscar vagas próximas de mim?</summary>
+          <p>Na página inicial, busque um endereço, toque no mapa ou use "Usar minha localização". Depois escolha até quanto aceita andar: 100 m, 200 m, 500 m, 1 km ou uma distância personalizada.</p>
+        </details>
 
-        <div class="faq-item">
-          <strong>O que são Particular, Zona Azul e Gratuita?</strong>
+        <details class="faq-item">
+          <summary>O que são Particular, Zona Azul e Gratuita?</summary>
           <p>Particular são estacionamentos pagos. Zona Azul é o estacionamento rotativo na rua, pago conforme as regras da prefeitura. Gratuita são locais onde dá para estacionar sem pagar. Os dados de Zona Azul e de vagas gratuitas vêm do OpenStreetMap e de pontos conferidos pela equipe, então confira sempre a sinalização no local.</p>
-        </div>
+        </details>
 
-        <div class="faq-item">
-          <strong>O Spoty mostra se as vagas estão ocupadas agora?</strong>
+        <details class="faq-item">
+          <summary>O Spoty mostra se as vagas estão ocupadas agora?</summary>
           <p>Ainda não. O Spoty mostra onde estão os estacionamentos, as áreas de Zona Azul e as vagas gratuitas, com preço e horário quando essas informações existem. Confira sempre a sinalização no local.</p>
-        </div>
+        </details>
 
-        <div class="faq-item">
-          <strong>Posso reservar ou pagar pelo Spoty?</strong>
+        <details class="faq-item">
+          <summary>Posso reservar ou pagar pelo Spoty?</summary>
           <p>Ainda não. Por enquanto o Spoty mostra onde estacionar, o preço e o horário quando disponíveis, e abre a rota até o local. O pagamento é feito direto no local. Reserva e pagamento pelo app estão nos nossos próximos passos.</p>
-        </div>
+        </details>
 
-        <div class="faq-item">
-          <strong>O Spoty funciona em quais cidades?</strong>
-          <p>Em qualquer cidade do Brasil onde haja estacionamentos cadastrados. Se nenhum pino aparecer na sua região, é porque nenhum estacionamento de lá se cadastrou ainda.</p>
-        </div>
+        <details class="faq-item">
+          <summary>O Spoty funciona em quais cidades?</summary>
+          <p>Em qualquer cidade do Brasil. Os locais vêm do OpenStreetMap, um mapa feito por voluntários, e de pontos conferidos pela equipe. Em algumas regiões ainda há poucos dados; se nada aparecer, tente aumentar a distância.</p>
+        </details>
 
-        <div class="faq-item">
-          <strong>Esqueci minha senha, e agora?</strong>
+        <details class="faq-item">
+          <summary>Esqueci minha senha, e agora?</summary>
           <p>Na tela de login, digite o seu e-mail e toque em "Esqueci minha senha". Você recebe um link por e-mail que abre a tela onde dá para criar uma senha nova.</p>
-        </div>
+        </details>
 
 
       </div>
     </section>
   </main>
 
-  <footer>
-    <div>
-      <a class="logo" href="../index.html" onclick="transicaoPagina(event, this.href)">Spoty</a>
-      <p>A maneira mais fácil de encontrar, estacionar e gerenciar vagas no Brasil.</p>
-    </div>
-    <div>
-      <h4>Produto</h4>
-      <a href="../index.html#vagas">Buscar vagas</a>
-      <a href="../index.html#depoimentos">Depoimentos</a>
-      <a href="../index.html#como-funciona">Como funciona</a>
-    </div>
-    <div>
-      <h4>Suporte</h4>
-      <a href="central-ajuda.html" onclick="transicaoPagina(event, this.href)">Central de ajuda</a>
-      <a href="fale-conosco.html" onclick="transicaoPagina(event, this.href)">Fale conosco</a>
-      <a href="termos-uso.html" onclick="transicaoPagina(event, this.href)">Termos de uso</a>
-      <a href="privacidade.html" onclick="transicaoPagina(event, this.href)">Privacidade</a>
-    </div>
-  </footer>
+  <footer class="rodape" id="rodape"></footer>
 
-  <div class="copyright">© 2026 Spoty. Todos os direitos reservados.</div>
-
-  <div id="toast"></div>
+  <div id="toast" role="status" aria-live="polite"></div>
 
   <script src="../scripts/comum.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="../scripts/supabaseClient.js"></script>
+  <script src="../scripts/sessao.js"></script>
 </body>
 </html>

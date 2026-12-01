@@ -12,7 +12,7 @@ O projeto está em estado de MVP (*Minimum Viable Product*, ou Produto Mínimo V
 - **Três tipos de vaga**, com cor e filtro próprios: **Particular** (amarelo), **Zona Azul** (azul) e **Gratuita** (verde).
 - **Lista de resultados** ordenada pela distância até o destino, com endereço, preço, horário e fonte do dado, e o botão **Como chegar**.
 - **Busca rápida:** os dados do OpenStreetMap ficam guardados no banco por região. A primeira busca numa região leva alguns segundos; as próximas saem na hora, para qualquer pessoa.
-- **Conta:** cadastro, login, recuperação de senha por e-mail e **Meu perfil** (abre ao tocar na foto), com as abas **Dados pessoais** e **Login e segurança** (troca de senha e e-mail sempre pedindo a senha atual).
+- **Conta:** cadastro, login, recuperação de senha por e-mail e **Meu perfil** (abre ao tocar na foto), com as abas **Dados pessoais** e **Login e segurança** (troca de senha e e-mail sempre pedindo a senha atual). A busca funciona sem conta.
 - **Depoimentos** e **Fale conosco**.
 
 ### De onde vêm os dados
@@ -29,6 +29,10 @@ O Spoty **não** mostra se as vagas estão ocupadas no momento.
 - Ocupação das vagas em tempo real.
 - Reserva e pagamento pelo app.
 - Aplicativo mobile.
+
+## Design
+
+O visual segue o guia em [`docs/design-system.md`](docs/design-system.md). As cores, fontes, espaços e cantos são **tokens** (variáveis) com os mesmos nomes no CSS e no tema do app em Kotlin ([`docs/kotlin/SpotyTheme.kt`](docs/kotlin/SpotyTheme.kt)). Para mudar o visual, mude o token. O rodapé é montado em um lugar só (`scripts/comum.js`) e vale para todas as páginas.
 
 ## Tecnologias utilizadas
 
@@ -59,6 +63,8 @@ O Spoty **não** mostra se as vagas estão ocupadas no momento.
 │   ├── editar-informacoes.js  Meu perfil > Dados pessoais
 │   ├── seguranca.js           Meu perfil > Login e segurança
 │   └── fale-conosco.js        Formulário de contato
+├── docs/design-system.md      Guia de design: cores, fontes, espaços e componentes (site e app)
+├── docs/kotlin/SpotyTheme.kt  O mesmo guia em forma de tema do Jetpack Compose
 ├── supabase/schema.sql        Tabelas, gatilhos e regras de acesso (RLS) do banco
 ├── supabase/functions/vagas-osm/  Função que guarda os dados do OpenStreetMap (cache)
 ├── Documentação/              Backlog e relatório do projeto (PDF)

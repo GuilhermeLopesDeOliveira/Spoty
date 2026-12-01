@@ -2,7 +2,7 @@
 // SPOTY - CARROSSEL DE DEPOIMENTOS
 // ==========================================
 // - Busca os depoimentos na tabela "feedbacks" do Supabase.
-// - Mostra num carrossel que anda devagar para o lado (pausa ao passar o mouse).
+// - Mostra numa faixa que rola para o lado (com o dedo ou pelas setas).
 // - Usuário logado pode publicar, editar ou excluir o PRÓPRIO depoimento.
 // Tudo fica dentro de uma função para não conflitar com as variáveis
 // dos outros scripts (script.js, sessao.js).
@@ -15,27 +15,6 @@
   if (!trilho || !carrossel) {
     return;
   }
-
-  // Velocidade do carrossel em pixels por segundo (menor = mais devagar)
-  const VELOCIDADE_PX_POR_SEGUNDO = 45;
-  // Espaço entre os cards (px) — o mesmo valor é usado no CSS via JS
-  const ESPACO_ENTRE_CARDS = 24;
-
-  // false = só aparecem depoimentos REAIS (escritos por usuários cadastrados).
-  // true  = completa com depoimentos de exemplo (útil só para testar o visual).
-  const USAR_EXEMPLOS = false;
-
-  // Usado só quando USAR_EXEMPLOS = true: mínimo de cards no carrossel
-  const MINIMO_DE_CARDS = 6;
-
-  const DEPOIMENTOS_EXEMPLO = [
-    { nome: "Marina Alves", cidade: "São Paulo, SP", nota: 5, mensagem: "Encontrei uma vaga em menos de um minuto, bem perto do meu trabalho." },
-    { nome: "Rafael Souza", cidade: "Campinas, SP", nota: 5, mensagem: "O app é simples e me ajuda a economizar tempo todos os dias." },
-    { nome: "Juliana Costa", cidade: "Santos, SP", nota: 5, mensagem: "Uso toda semana. É prático e nunca mais tive dor de cabeça pra estacionar." },
-    { nome: "Carlos Mendes", cidade: "Osasco, SP", nota: 4, mensagem: "Pagar pelo app com PIX é muito rápido. Recomendo." },
-    { nome: "Patrícia Lima", cidade: "Guarulhos, SP", nota: 5, mensagem: "Achei estacionamento perto do hospital sem precisar dar voltas." },
-    { nome: "Bruno Tavares", cidade: "Santo André, SP", nota: 5, mensagem: "Reservei a vaga antes de sair de casa e cheguei tranquilo." }
-  ];
 
   // Mesmo caminho dos botões "Entrar" do index.html
   const PAGINA_LOGIN = "html/login.html";
@@ -107,210 +86,48 @@
     return card;
   }
 
-  // ---------- Carrossel (setas + troca automática) ----------
+  // ---------- Faixa de depoimentos (rola com o dedo ou pelas setas) ----------
 
   const janela = carrossel.querySelector(".depoimentos-janela");
   const setaAnterior = document.getElementById("carrosselAnterior");
   const setaProximo = document.getElementById("carrosselProximo");
 
-  let cardsReais = [];     // os depoimentos de verdade
-  let clones = [];         // cópias do começo, coladas no fim para o loop não ter emenda
-  let visiveis = 3;        // quantos cards cabem na tela agora
-  let larguraCard = 0;
-  let passo = 0;           // largura de um card + espaço
-  let larguraLoop = 0;     // largura de uma volta completa (só os cards reais)
-  let deslocamento = 0;    // quanto o trilho já andou (px)
-  let impulso = 0;         // movimento extra pedido pelas setas / dedo (px)
-  let mouseEmCima = false;
-  let focoNoTeclado = false;
-  let quadroId = null;
-  let tempoAnterior = 0;
-
-  function quantosCabem() {
-    const largura = janela.clientWidth;
-    if (largura >= 900) return 3;
-    if (largura >= 580) return 2;
-    return 1;
+  // As setas só aparecem quando há mais depoimentos do que cabem na tela
+  function atualizarSetas() {
+    const sobra = janela.scrollWidth - janela.clientWidth;
+    const temMais = sobra > 4;
+    setaAnterior.hidden = !temMais;
+    setaProximo.hidden = !temMais;
+    setaAnterior.disabled = janela.scrollLeft <= 4;
+    setaProximo.disabled = janela.scrollLeft >= sobra - 4;
   }
 
-  // Só há movimento quando existem mais depoimentos do que cabem na tela
-  function precisaMover() {
-    return cardsReais.length > visiveis;
+  function rolar(direcao) {
+    const cartao = trilho.querySelector(".depoimento");
+    const passo = cartao ? cartao.getBoundingClientRect().width + 16 : janela.clientWidth * 0.8;
+    janela.scrollBy({ left: direcao * passo, behavior: "smooth" });
   }
 
-  function carrosselPausado() {
-    return mouseEmCima || focoNoTeclado;
-  }
-
-  function aplicarPosicao() {
-    trilho.style.transform = "translateX(" + (-Math.round(deslocamento)) + "px)";
-  }
-
-  // Roda ~60 vezes por segundo: anda continuamente, a não ser que o mouse esteja em cima
-  function quadro(agora) {
-    quadroId = requestAnimationFrame(quadro);
-
-    const segundos = Math.min((agora - tempoAnterior) / 1000, 0.1);
-    tempoAnterior = agora;
-
-    let andar = 0;
-
-    if (!carrosselPausado()) {
-      andar += VELOCIDADE_PX_POR_SEGUNDO * segundos;
-    }
-
-    if (Math.abs(impulso) > 0.5) {
-      const parte = impulso * (1 - Math.exp(-segundos * 8));
-      impulso -= parte;
-      andar += parte;
-    } else if (impulso !== 0) {
-      andar += impulso;
-      impulso = 0;
-    }
-
-    if (andar !== 0) {
-      deslocamento = ((deslocamento + andar) % larguraLoop + larguraLoop) % larguraLoop;
-      aplicarPosicao();
-    }
-  }
-
-  function iniciarMovimento() {
-    if (quadroId !== null) return;
-    tempoAnterior = performance.now();
-    quadroId = requestAnimationFrame(quadro);
-  }
-
-  function pararMovimento() {
-    if (quadroId !== null) {
-      cancelAnimationFrame(quadroId);
-      quadroId = null;
-    }
-  }
-
-  // Calcula o tamanho dos cards conforme a largura da tela e monta as cópias do loop
-  function ajustarCarrossel() {
-    if (cardsReais.length === 0) {
-      if (setaAnterior) setaAnterior.style.display = "none";
-      if (setaProximo) setaProximo.style.display = "none";
-      return;
-    }
-
-    visiveis = quantosCabem();
-    larguraCard = Math.floor((janela.clientWidth - ESPACO_ENTRE_CARDS * (visiveis - 1)) / visiveis);
-    passo = larguraCard + ESPACO_ENTRE_CARDS;
-    larguraLoop = cardsReais.length * passo;
-
-    clones.forEach(function (c) { c.remove(); });
-    clones = [];
-
-    const movimenta = precisaMover();
-
-    if (movimenta) {
-      const quantidade = Math.min(cardsReais.length, visiveis + 1);
-      for (let i = 0; i < quantidade; i++) {
-        const copia = cardsReais[i].cloneNode(true);
-        copia.setAttribute("aria-hidden", "true");
-        trilho.appendChild(copia);
-        clones.push(copia);
-      }
-    }
-
-    trilho.style.gap = ESPACO_ENTRE_CARDS + "px";
-    cardsReais.concat(clones).forEach(function (card) {
-      card.style.width = larguraCard + "px";
-    });
-
-    deslocamento = 0;
-    impulso = 0;
-    aplicarPosicao();
-
-    if (movimenta) {
-      if (setaAnterior) setaAnterior.style.display = "";
-      if (setaProximo) setaProximo.style.display = "";
-    } else {
-      if (setaAnterior) setaAnterior.style.display = "none";
-      if (setaProximo) setaProximo.style.display = "none";
-    }
-
-    setaAnterior.hidden = !movimenta;
-    setaProximo.hidden = !movimenta;
-
-    if (movimenta) {
-      iniciarMovimento();
-    } else {
-      pararMovimento();
-    }
-  }
-
-  setaProximo.addEventListener("click", function () {
-    if (precisaMover()) impulso += passo;
-  });
-
-  setaAnterior.addEventListener("click", function () {
-    if (precisaMover()) impulso -= passo;
-  });
-
-  carrossel.addEventListener("mouseenter", function () {
-    mouseEmCima = true;
-  });
-  carrossel.addEventListener("mouseleave", function () {
-    mouseEmCima = false;
-  });
-
-  carrossel.addEventListener("focusin", function (evento) {
-    focoNoTeclado = evento.target.matches(":focus-visible");
-  });
-  carrossel.addEventListener("focusout", function () {
-    focoNoTeclado = false;
-  });
-
-  let toqueInicialX = null;
-  janela.addEventListener("touchstart", function (e) {
-    toqueInicialX = e.touches[0].clientX;
-  }, { passive: true });
-  janela.addEventListener("touchend", function (e) {
-    if (toqueInicialX === null) return;
-    const diferenca = e.changedTouches[0].clientX - toqueInicialX;
-    toqueInicialX = null;
-    if (Math.abs(diferenca) < 40 || !precisaMover()) return;
-    impulso += diferenca < 0 ? passo : -passo;
-  });
+  setaProximo.addEventListener("click", function () { rolar(1); });
+  setaAnterior.addEventListener("click", function () { rolar(-1); });
+  janela.addEventListener("scroll", atualizarSetas, { passive: true });
+  window.addEventListener("resize", atualizarSetas);
 
   function montarCarrossel(lista) {
-    pararMovimento();
     trilho.innerHTML = "";
-    clones = [];
-    cardsReais = [];
-    deslocamento = 0;
-    impulso = 0;
 
-    const base = lista.slice();
-    let i = 0;
-    while (USAR_EXEMPLOS && base.length < MINIMO_DE_CARDS) {
-      base.push(DEPOIMENTOS_EXEMPLO[i % DEPOIMENTOS_EXEMPLO.length]);
-      i++;
-    }
-
-    // Ainda não há nenhum depoimento real (CORRIGIDO: Removido de dentro do loop while)
-    if (base.length === 0) {
+    if (lista.length === 0) {
       const aviso = document.createElement("p");
       aviso.className = "depoimentos-vazio";
-      aviso.textContent = "Ainda não há depoimentos. Seja o primeiro a contar como o Spoty ajuda você!";
+      aviso.textContent = "Ainda não há depoimentos. Use o Spoty e seja o primeiro a contar como foi.";
       trilho.appendChild(aviso);
-      trilho.style.transform = "none";
-      trilho.style.width = "100%";
-      if (setaAnterior) setaAnterior.style.display = "none";
-      if (setaProximo) setaProximo.style.display = "none";
-      setaAnterior.hidden = true;
-      setaProximo.hidden = true;
-      return;
+    } else {
+      lista.forEach(function (dep) { trilho.appendChild(criarCard(dep)); });
     }
-    base.forEach(function (dep) {
-      trilho.appendChild(criarCard(dep));
-    });
-    cardsReais = Array.from(trilho.children);
-    ajustarCarrossel();
+    janela.scrollLeft = 0;
+    atualizarSetas();
   }
+
   async function carregarDepoimentos() {
     try {
       const { data, error } = await supabaseClient
@@ -328,11 +145,6 @@
     }
     montarCarrossel(depoimentosAtuais);
   }
-  let esperaRedimensionar = null;
-  window.addEventListener("resize", function () {
-    clearTimeout(esperaRedimensionar);
-    esperaRedimensionar = setTimeout(ajustarCarrossel, 200);
-  });
   // ---------- Formulário "Deixar meu depoimento" ----------
   const botaoAbrir = document.getElementById("feedbackAbrir");
   const form = document.getElementById("feedbackForm");

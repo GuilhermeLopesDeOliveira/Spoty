@@ -3,6 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="theme-color" content="#0B1E33">
   <title>Crie sua conta — Spoty</title>
   <link rel="icon" type="image/png" href="../imagens/logo.png">
   <link rel="stylesheet" href="../css/style.css">
@@ -11,14 +12,9 @@
 
   <div class="page-transition active" aria-hidden="true"></div>
 
-  <header class="header">
-    <a class="logo" href="../index.html" onclick="transicaoPagina(event, this.href)">Spoty</a>
-    <nav>
-      <a href="../index.html#vagas">Buscar vagas</a>
-      <a href="../index.html#depoimentos">Depoimentos</a>
-      <a href="../index.html#como-funciona">Como funciona</a>
-    </nav>
-    <a href="../index.html" class="header-btn" onclick="transicaoPagina(event, this.href)">Voltar</a>
+  <header class="header header-simples">
+    <a class="logo" href="../index.html" onclick="transicaoPagina(event, this.href)" aria-label="Spoty, página inicial">Spoty</a>
+    <a href="../index.html" class="btn-texto" onclick="transicaoPagina(event, this.href)">‹ Voltar ao mapa</a>
   </header>
 
   <main>
@@ -27,39 +23,12 @@
 
         <!-- Informações -->
         <div class="cadastro-info">
-          <span class="eyebrow">Comece agora</span>
-          <h1>Crie sua conta no <span>Spoty</span></h1>
-          <p>
-            Encontre vagas, acompanhe estacionamentos próximos
-            e tenha mais praticidade para estacionar no seu
-            dia a dia.
-          </p>
-
-          <div class="cadastro-beneficios">
-            <div class="beneficio">
-              <span>✓</span>
-              <div>
-                <strong>Encontre vagas rapidamente</strong>
-                <p>Veja opções próximas da sua localização.</p>
-              </div>
-            </div>
-
-            <div class="beneficio">
-              <span>✓</span>
-              <div>
-                <strong>Compare as melhores opções</strong>
-                <p>Consulte vagas livres, preço por hora e horário.</p>
-              </div>
-            </div>
-
-            <div class="beneficio">
-              <span>✓</span>
-              <div>
-                <strong>Tudo em um só lugar</strong>
-                <p>Estacionamentos rotativos, privativos e mensais de forma simples.</p>
-              </div>
-            </div>
-          </div>
+          <h1>Crie sua conta</h1>
+          <p>Leva menos de um minuto. A busca por vagas continua funcionando sem conta; com ela, você pode contar como foi estacionar e ajudar outros motoristas.</p>
+          <ul class="info-lista">
+            <li>Seu nome aparece só como "Nome S." nos depoimentos.</li>
+            <li>Você pode trocar seus dados, a senha e o e-mail quando quiser em Meu perfil.</li>
+          </ul>
         </div>
 
         <!-- Formulário -->
@@ -141,7 +110,7 @@
     </section>
   </main>
 
-  <div id="toast"></div>
+  <div id="toast" role="status" aria-live="polite"></div>
 
   <script src="../scripts/comum.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
