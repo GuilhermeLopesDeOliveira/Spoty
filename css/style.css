@@ -2207,10 +2207,11 @@ PAINEL DO DONO - ESTACIONAMENTOS
 BUSCA POR DESTINO
 ========================================================= */
 :root {
-  --cat-particular: #1E6FEB;
-  --cat-particular-claro: #E4EEFC;
-  --cat-zona_azul: #6B4FD8;
-  --cat-zona_azul-claro: #EEEAFD;
+  --cat-particular: #F2B705;
+  --cat-particular-claro: #FFF4CC;
+  --cat-particular-texto: #7A5800;
+  --cat-zona_azul: #1E6FEB;
+  --cat-zona_azul-claro: #E4EEFC;
   --cat-gratuita: #1E9C5E;
   --cat-gratuita-claro: #E4F9EC;
 }
@@ -2309,7 +2310,7 @@ BUSCA POR DESTINO
 }
 
 /* Pinos por categoria */
-.pino-particular span { background: var(--cat-particular); }
+.pino-particular span { background: var(--cat-particular); color: var(--ink-900); }
 .pino-zona_azul span  { background: var(--cat-zona_azul); }
 .pino-gratuita span   { background: var(--cat-gratuita); }
 .pino-esgotado span   { background: #8A97A6; }
@@ -2347,7 +2348,7 @@ BUSCA POR DESTINO
   font-size: .7rem;
   font-weight: 700;
 }
-.selo-particular { background: var(--cat-particular-claro); color: var(--cat-particular); }
+.selo-particular { background: var(--cat-particular-claro); color: var(--cat-particular-texto); }
 .selo-zona_azul  { background: var(--cat-zona_azul-claro);  color: var(--cat-zona_azul); }
 .selo-gratuita   { background: var(--cat-gratuita-claro);   color: var(--cat-gratuita); }
 .popup-vaga-distancia {
@@ -2415,7 +2416,7 @@ BUSCA POR DESTINO
   font-size: .75rem;
   text-align: center;
 }
-.filtro-particular i { background: var(--cat-particular); }
+.filtro-particular i { background: var(--cat-particular); color: var(--ink-900); }
 .filtro-zona_azul i  { background: var(--cat-zona_azul); }
 .filtro-gratuita i   { background: var(--cat-gratuita); }
 .filtro:hover {
@@ -2460,6 +2461,7 @@ BUSCA POR DESTINO
   color: #fff;
   font: 700 .95rem var(--font-display);
 }
+.resultado-particular .resultado-icone { color: var(--ink-900); }
 .resultado-zona_azul .resultado-icone { background: var(--cat-zona_azul); }
 .resultado-gratuita .resultado-icone  { background: var(--cat-gratuita); }
 .resultado-corpo {

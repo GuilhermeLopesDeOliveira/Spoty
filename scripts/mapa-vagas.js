@@ -445,10 +445,10 @@
 
     circuloRaio = L.circle([destino.lat, destino.lng], {
       radius: raio,
-      color: "#1E6FEB",
+      color: "#0B1E33",
       weight: 2,
       dashArray: "6 6",
-      fillColor: "#1E6FEB",
+      fillColor: "#0B1E33",
       fillOpacity: 0.07,
       interactive: false
     }).addTo(mapaSpoty);
