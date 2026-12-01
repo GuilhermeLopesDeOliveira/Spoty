@@ -97,3 +97,87 @@ function alternarVisibilidadeSenha(idDoCampo, botao) {
     botao.textContent = "Mostrar";
   }
 }
+
+// ------------------------------------------
+// RODAPÉ (o mesmo em todas as páginas)
+// ------------------------------------------
+// Cada página só tem <footer class="rodape" id="rodape"></footer>.
+// Para mudar um link do rodapé, mude aqui e vale para o site inteiro.
+
+function montarRodape() {
+  const rodape = document.getElementById("rodape");
+  if (!rodape) return;
+
+  // Páginas dentro de /html/ precisam de "../" para chegar na raiz
+  const dentroDeHtml = window.location.pathname.includes("/html/");
+  const raiz = dentroDeHtml ? "../" : "";
+  const paginas = dentroDeHtml ? "" : "html/";
+  const ano = new Date().getFullYear();
+
+  const colunas = [
+    {
+      titulo: "Spoty",
+      links: [
+        ["Buscar vagas", raiz + "index.html#vagas"],
+        ["Tipos de vaga", raiz + "index.html#tipos"],
+        ["Como funciona", raiz + "index.html#como-funciona"],
+        ["Depoimentos", raiz + "index.html#depoimentos"]
+      ]
+    },
+    {
+      titulo: "Ajuda",
+      links: [
+        ["Central de ajuda", paginas + "central-ajuda.html"],
+        ["Fale conosco", paginas + "fale-conosco.html"],
+        ["Meu perfil", paginas + "editar-informacoes.html"]
+      ]
+    },
+    {
+      titulo: "Legal",
+      links: [
+        ["Termos de uso", paginas + "termos-uso.html"],
+        ["Privacidade", paginas + "privacidade.html"]
+      ]
+    }
+  ];
+
+  const html = [];
+  html.push('<div class="rodape-conteudo">');
+  html.push('  <div class="rodape-marca">');
+  html.push('    <a class="logo logo-claro" href="' + raiz + 'index.html">Spoty</a>');
+  html.push('    <p>Estacionamentos, Zona Azul e vagas gratuitas perto de onde você vai.</p>');
+  html.push('    <a class="rodape-cta" href="' + raiz + 'index.html#vagas">Buscar onde estacionar</a>');
+  html.push('  </div>');
+  colunas.forEach(function (coluna) {
+    html.push('  <nav class="rodape-coluna" aria-label="' + coluna.titulo + '">');
+    html.push('    <h2>' + coluna.titulo + '</h2>');
+    html.push('    <ul>');
+    coluna.links.forEach(function (link) {
+      html.push('      <li><a href="' + link[1] + '">' + link[0] + '</a></li>');
+    });
+    html.push('    </ul>');
+    html.push('  </nav>');
+  });
+  html.push('</div>');
+  html.push('<div class="rodape-base">');
+  html.push('  <p>© ' + ano + ' Spoty. Projeto acadêmico.</p>');
+  // A licença dos dados do OpenStreetMap exige este crédito
+  html.push('  <p>Dados de mapa © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">colaboradores do OpenStreetMap</a></p>');
+  html.push('</div>');
+
+  rodape.innerHTML = html.join("\n");
+
+  // Links internos usam a mesma transição das outras páginas
+  rodape.querySelectorAll('a:not([target])').forEach(function (link) {
+    link.addEventListener("click", function (evento) {
+      if (link.getAttribute("href").includes("#") && link.pathname === window.location.pathname) return;
+      transicaoPagina(evento, link.href);
+    });
+  });
+}
+
+if (document.readyState === "loading") {
+  document.addEventListener("DOMContentLoaded", montarRodape);
+} else {
+  montarRodape();
+}

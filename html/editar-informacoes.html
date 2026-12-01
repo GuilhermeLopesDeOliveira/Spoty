@@ -3,6 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="theme-color" content="#0B1E33">
   <title>Meu perfil — Spoty</title>
   <link rel="icon" type="image/png" href="../imagens/logo.png">
   <link rel="stylesheet" href="../css/style.css">
@@ -11,14 +12,9 @@
 
   <div class="page-transition active" aria-hidden="true"></div>
 
-  <header class="header">
-    <a class="logo" href="../index.html" onclick="transicaoPagina(event, this.href)">Spoty</a>
-    <nav>
-      <a href="../index.html#vagas">Buscar vagas</a>
-      <a href="../index.html#depoimentos">Depoimentos</a>
-      <a href="../index.html#como-funciona">Como funciona</a>
-    </nav>
-    <a href="../index.html" class="header-btn" onclick="transicaoPagina(event, this.href)">Voltar ao mapa</a>
+  <header class="header header-simples">
+    <a class="logo" href="../index.html" onclick="transicaoPagina(event, this.href)" aria-label="Spoty, página inicial">Spoty</a>
+    <a href="../index.html" class="btn-texto" onclick="transicaoPagina(event, this.href)">‹ Voltar ao mapa</a>
   </header>
 
   <main class="conta">
@@ -166,7 +162,9 @@
     </div>
   </main>
 
-  <div id="toast"></div>
+  <footer class="rodape" id="rodape"></footer>
+
+  <div id="toast" role="status" aria-live="polite"></div>
 
   <script src="../scripts/comum.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>

@@ -3,29 +3,30 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Spoty — Encontre vagas para estacionar</title>
+  <title>Spoty — Onde estacionar perto de onde você vai</title>
+  <meta name="description" content="Escolha seu destino e veja estacionamentos particulares, Zona Azul e vagas gratuitas por perto.">
+  <meta name="theme-color" content="#0B1E33">
   <link rel="icon" type="image/png" href="imagens/logo.png">
-  <link rel="stylesheet" href="css/style.css">
   <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+  <link rel="stylesheet" href="css/style.css">
 </head>
 <body>
+  <a class="pular-para-conteudo" href="#vagas">Pular para a busca</a>
   <div class="page-transition" aria-hidden="true"></div>
 
   <header class="header">
-    <a class="logo" href="#">Spoty</a>
-    <nav>
+    <a class="logo" href="#" aria-label="Spoty, página inicial">Spoty</a>
+    <nav aria-label="Principal">
       <a href="#vagas" onclick="event.preventDefault(); scrollToSearch();">Buscar vagas</a>
-      <a href="#depoimentos">Depoimentos</a>
+      <a href="#tipos">Tipos de vaga</a>
       <a href="#como-funciona">Como funciona</a>
+      <a href="html/central-ajuda.html" onclick="transicaoPagina(event, this.href)">Ajuda</a>
     </nav>
-    <!-- Botões principais do fluxo: aparecem quando ninguém está logado -->
+
+    <!-- Aparece quando ninguém está logado -->
     <div class="header-actions" id="headerActionsDeslogado">
-      <a href="html/cadastro.html" class="btn-principal" onclick="transicaoPagina(event, this.href)">
-        Criar cadastro
-      </a>
-      <a href="html/login.html" class="btn-secundario" onclick="transicaoPagina(event, this.href)">
-        Entrar
-      </a>
+      <a href="html/login.html" class="btn-texto" onclick="transicaoPagina(event, this.href)">Entrar</a>
+      <a href="html/cadastro.html" class="btn-principal btn-pequeno" onclick="transicaoPagina(event, this.href)">Criar conta</a>
     </div>
 
     <!-- Foto do usuário: aparece só quando alguém está logado e abre "Meu perfil" -->
@@ -35,79 +36,80 @@
 
   <main>
 
-    <section class="hero">
+    <!-- ===== Busca: painel + mapa (o mesmo desenho do app) ===== -->
+    <section class="hero" aria-labelledby="tituloPrincipal">
       <div class="hero-content">
-        <span class="eyebrow">Estacione com inteligência</span>
-        <h1>Encontre vagas livres <span>em segundos</span></h1>
-        <p>
-          Diga para onde você vai e o Spoty mostra estacionamentos,
-          Zona Azul e vagas gratuitas por perto. Economize tempo, combustível e estresse.
+        <h1 id="tituloPrincipal">Onde estacionar perto de onde você vai.</h1>
+        <p class="hero-texto">
+          Escolha o destino e a distância que aceita andar. O Spoty mostra
+          estacionamentos particulares, Zona Azul e vagas gratuitas por perto.
         </p>
 
-        <div class="search-box" id="vagas">
-          <input id="searchInput" type="text" placeholder="Digite um endereço ou região">
-          <button onclick="buscarVagas()">Buscar vagas</button>
-        </div>
+        <!-- Painel de busca: destino, localização e distância -->
+        <div class="painel-busca" id="vagas">
+          <label class="painel-rotulo" for="searchInput">Para onde você vai?</label>
+          <div class="search-box">
+            <input id="searchInput" type="search" placeholder="Endereço, bairro ou lugar" autocomplete="street-address" enterkeyhint="search">
+            <button type="button" onclick="buscarVagas()">Buscar</button>
+          </div>
 
-        <button class="location-btn" onclick="usarLocalizacao()">
-          ⌖ Usar minha localização
-        </button>
+          <button type="button" class="location-btn" onclick="usarLocalizacao()">
+            <span aria-hidden="true">◎</span> Usar minha localização
+          </button>
 
-        <div class="benefits">
-          <span>✓ Gratuito para usar</span>
-          <span>✓ Particular, Zona Azul e gratuita</span>
-          <span>✓ Rota até a vaga</span>
+          <div class="painel-divisor" role="presentation"></div>
+
+          <!-- Distância máxima até o destino -->
+          <div class="raio-escolha" role="radiogroup" aria-labelledby="rotuloRaio">
+            <span id="rotuloRaio">Andar até</span>
+            <button type="button" role="radio" aria-checked="false" data-raio="100">100 m</button>
+            <button type="button" role="radio" aria-checked="false" data-raio="200">200 m</button>
+            <button type="button" role="radio" aria-checked="true" data-raio="500" class="ativo">500 m</button>
+            <button type="button" role="radio" aria-checked="false" data-raio="1000">1 km</button>
+            <button type="button" role="radio" aria-checked="false" data-raio="personalizado" id="raioPersonalizadoBotao">Personalizar</button>
+          </div>
+
+          <!-- Distância personalizada (aparece ao tocar em "Personalizar") -->
+          <div class="raio-personalizado" id="raioPersonalizado" hidden>
+            <label for="raioDeslizante">Distância máxima</label>
+            <input type="range" id="raioDeslizante" min="50" max="3000" step="50" value="500">
+            <div class="raio-numero">
+              <input type="number" id="raioNumero" min="50" max="3000" step="50" value="500" inputmode="numeric" aria-label="Distância em metros">
+              <span>m</span>
+            </div>
+          </div>
         </div>
       </div>
 
+      <!-- Mapa -->
       <div class="hero-card">
         <div class="map-top">
           <span id="tituloMapa">Vagas próximas</span>
           <b id="contadorVagas" aria-live="polite">Carregando mapa...</b>
         </div>
 
-        <!-- Destino escolhido (aparece depois da busca ou de um toque no mapa) -->
-        <div class="destino-barra" id="destinoBarra" hidden>
-          <span class="destino-icone" aria-hidden="true">📍</span>
-          <span class="destino-texto">
-            <small>Destino</small>
-            <strong id="destinoNome">—</strong>
-          </span>
-          <button type="button" class="destino-limpar" id="destinoLimpar" aria-label="Limpar destino">✕</button>
-        </div>
+        <div class="mapa-area">
+          <div class="map" id="mapaReal" aria-label="Mapa de vagas"></div>
 
-        <!-- Distância máxima até o destino -->
-        <div class="raio-escolha" role="radiogroup" aria-label="Distância máxima do destino">
-          <span>Até</span>
-          <button type="button" role="radio" aria-checked="false" data-raio="100">100 m</button>
-          <button type="button" role="radio" aria-checked="false" data-raio="200">200 m</button>
-          <button type="button" role="radio" aria-checked="true" data-raio="500" class="ativo">500 m</button>
-          <button type="button" role="radio" aria-checked="false" data-raio="1000">1 km</button>
-          <button type="button" role="radio" aria-checked="false" data-raio="personalizado" id="raioPersonalizadoBotao">Personalizar</button>
-        </div>
-
-        <!-- Distância personalizada (aparece ao tocar em "Personalizar") -->
-        <div class="raio-personalizado" id="raioPersonalizado" hidden>
-          <label for="raioDeslizante">Distância máxima</label>
-          <input type="range" id="raioDeslizante" min="50" max="3000" step="50" value="500">
-          <div class="raio-numero">
-            <input type="number" id="raioNumero" min="50" max="3000" step="50" value="500" inputmode="numeric" aria-label="Distância em metros">
-            <span>m</span>
+          <!-- Destino escolhido, por cima do mapa -->
+          <div class="destino-barra" id="destinoBarra" hidden>
+            <span class="destino-icone" aria-hidden="true"></span>
+            <span class="destino-texto">
+              <small>Destino</small>
+              <strong id="destinoNome">—</strong>
+            </span>
+            <button type="button" class="destino-limpar" id="destinoLimpar" aria-label="Limpar destino">✕</button>
           </div>
         </div>
 
-        <div class="map" id="mapaReal"></div>
         <p class="map-dica" id="mapaDica">Busque um endereço ou toque no mapa para escolher o seu destino.</p>
       </div>
     </section>
 
-    <!-- Resultados da busca por destino (montados pelo mapa-vagas.js) -->
-    <section class="resultados" id="resultados" hidden>
+    <!-- ===== Resultados (montados pelo mapa-vagas.js) ===== -->
+    <section class="resultados" id="resultados" hidden aria-labelledby="resultadosTitulo">
       <div class="resultados-topo">
-        <div>
-          <span class="eyebrow">Perto do seu destino</span>
-          <h2 id="resultadosTitulo">Opções de estacionamento</h2>
-        </div>
+        <h2 id="resultadosTitulo">Opções de estacionamento</h2>
         <div class="filtros-categoria" role="group" aria-label="Filtrar por tipo de vaga">
           <button type="button" class="filtro ativo" data-categoria="todas" aria-pressed="true">Todas <b id="contaTodas">0</b></button>
           <button type="button" class="filtro filtro-particular" data-categoria="particular" aria-pressed="false"><i aria-hidden="true">P</i> Particular <b id="contaParticular">0</b></button>
@@ -119,30 +121,85 @@
       <div class="resultados-lista" id="resultadosLista" aria-live="polite"></div>
 
       <p class="resultados-nota">
-        <strong>Sobre os dados:</strong> os locais vêm do OpenStreetMap (mapa colaborativo) e de pontos conferidos pela equipe do Spoty.
-        O Spoty não mostra se as vagas estão ocupadas agora. Sempre confira a sinalização e os preços no local.
+        Os locais vêm do OpenStreetMap, um mapa colaborativo, e de pontos conferidos pela equipe do Spoty.
+        O Spoty não mostra se as vagas estão ocupadas agora. Confira sempre a sinalização e os preços no local.
       </p>
     </section>
 
-    <section class="depoimentos-section" id="depoimentos">
-      <div class="depoimentos-heading">
-        <span class="eyebrow">Depoimentos</span>
-        <h2>O que dizem nossos usuários</h2>
-        <p>Opiniões de quem já usou o Spoty. Use também e conte como foi.</p>
+    <!-- ===== Tipos de vaga: a legenda das cores do mapa ===== -->
+    <section class="tipos" id="tipos" aria-labelledby="tituloTipos">
+      <div class="secao-cabecalho">
+        <h2 id="tituloTipos">Três jeitos de estacionar</h2>
+        <p>Cada cor no mapa é um tipo de vaga. Compare antes de sair de casa.</p>
       </div>
 
-      <!-- Carrossel: os cards são criados pelo depoimentos.js -->
-      <div class="depoimentos-carrossel" id="depoimentosCarrossel" role="region" aria-roledescription="carrossel" aria-label="Depoimentos de usuários">
-        <button type="button" class="carrossel-seta carrossel-seta-esq" id="carrosselAnterior" aria-label="Depoimento anterior">&#8249;</button>
-        <div class="depoimentos-janela">
+      <ul class="tipos-lista">
+        <li class="tipo tipo-particular">
+          <span class="tipo-pino" aria-hidden="true"><b>P</b></span>
+          <h3>Particular</h3>
+          <p>Estacionamentos pagos, cobertos ou não. Bons para ficar mais tempo e deixar o carro guardado.</p>
+        </li>
+        <li class="tipo tipo-zona_azul">
+          <span class="tipo-pino" aria-hidden="true"><b>Z</b></span>
+          <h3>Zona Azul</h3>
+          <p>Vagas na rua com tempo limitado, pagas pelo cartão digital da prefeitura. Confira o horário na placa.</p>
+        </li>
+        <li class="tipo tipo-gratuita">
+          <span class="tipo-pino" aria-hidden="true"><b>G</b></span>
+          <h3>Gratuita</h3>
+          <p>Lugares onde dá para parar sem pagar. Costumam encher rápido nos horários de pico.</p>
+        </li>
+      </ul>
+    </section>
+
+    <!-- ===== Como funciona: é uma sequência, por isso os números ===== -->
+    <section class="steps" id="como-funciona" aria-labelledby="tituloComoFunciona">
+      <div class="secao-cabecalho">
+        <h2 id="tituloComoFunciona">Como funciona</h2>
+      </div>
+
+      <ol class="step-grid">
+        <li>
+          <span class="step-numero" aria-hidden="true">1</span>
+          <h3>Escolha o destino</h3>
+          <p>Busque um endereço, toque no mapa ou use a sua localização.</p>
+        </li>
+        <li>
+          <span class="step-numero" aria-hidden="true">2</span>
+          <h3>Defina a distância</h3>
+          <p>Diga até quanto aceita andar: de 100 metros a 3 quilômetros.</p>
+        </li>
+        <li>
+          <span class="step-numero" aria-hidden="true">3</span>
+          <h3>Compare e vá</h3>
+          <p>Veja preço, horário e distância de cada opção e toque em "Como chegar".</p>
+        </li>
+      </ol>
+    </section>
+
+    <!-- ===== Depoimentos ===== -->
+    <section class="depoimentos-section" id="depoimentos" aria-labelledby="tituloDepoimentos">
+      <div class="secao-cabecalho secao-cabecalho-linha">
+        <div>
+          <h2 id="tituloDepoimentos">Quem já usou</h2>
+          <p>Opiniões de motoristas que encontraram onde parar com o Spoty.</p>
+        </div>
+        <div class="carrossel-setas">
+          <button type="button" class="carrossel-seta" id="carrosselAnterior" aria-label="Depoimentos anteriores" hidden>‹</button>
+          <button type="button" class="carrossel-seta" id="carrosselProximo" aria-label="Próximos depoimentos" hidden>›</button>
+        </div>
+      </div>
+
+      <!-- Faixa de depoimentos: os cartões são criados pelo depoimentos.js -->
+      <div class="depoimentos-carrossel" id="depoimentosCarrossel" role="region" aria-label="Depoimentos de usuários">
+        <div class="depoimentos-janela" tabindex="0">
           <div class="depoimentos-trilho" id="depoimentosTrilho"></div>
         </div>
-        <button type="button" class="carrossel-seta carrossel-seta-dir" id="carrosselProximo" aria-label="Próximo depoimento">&#8250;</button>
       </div>
 
       <!-- Deixar / editar o próprio depoimento -->
       <div class="feedback-area">
-        <button type="button" class="btn-principal" id="feedbackAbrir">Deixar meu depoimento</button>
+        <button type="button" class="btn-secundario" id="feedbackAbrir">Deixar meu depoimento</button>
 
         <form id="feedbackForm" class="feedback-form" hidden>
           <div class="form-group">
@@ -163,12 +220,12 @@
 
           <div class="form-group">
             <label for="feedbackMensagem">Seu depoimento</label>
-            <textarea id="feedbackMensagem" maxlength="280" rows="4" placeholder="Conte como o Spoty ajuda no seu dia a dia"></textarea>
+            <textarea id="feedbackMensagem" maxlength="280" rows="4" placeholder="Conte como foi encontrar onde estacionar"></textarea>
             <small id="feedbackContador">0/280</small>
           </div>
 
           <div class="feedback-acoes">
-            <button type="submit" class="btn-principal">Publicar</button>
+            <button type="submit" class="btn-principal">Publicar depoimento</button>
             <button type="button" class="btn-secundario" id="feedbackCancelar">Cancelar</button>
             <button type="button" class="feedback-excluir" id="feedbackExcluir" hidden>Excluir meu depoimento</button>
           </div>
@@ -176,56 +233,12 @@
       </div>
     </section>
 
-    <section class="steps" id="como-funciona">
-      <div class="section-heading">
-        <span class="eyebrow">Como funciona</span>
-        <h2>Três passos simples</h2>
-        <p>Para estacionar sem complicação no seu dia a dia.</p>
-      </div>
-
-      <div class="step-grid">
-        <div>
-          <span>01</span>
-          <h3>Escolha o destino</h3>
-          <p>Busque um endereço, toque no mapa ou use a sua localização, e escolha até que distância quer andar.</p>
-        </div>
-        <div>
-          <span>02</span>
-          <h3>Compare as opções</h3>
-          <p>Veja estacionamentos particulares, Zona Azul e vagas gratuitas, com distância, preço e horário quando disponíveis.</p>
-        </div>
-        <div>
-          <span>03</span>
-          <h3>Vá até lá</h3>
-          <p>Use o botão "Como chegar" para abrir a rota no seu aplicativo de mapas favorito.</p>
-        </div>
-      </div>
-    </section>
-
   </main>
-  <footer>
-    <div>
-      <a class="logo" href="#">Spoty</a>
-      <p>A maneira mais fácil de encontrar, estacionar e gerenciar vagas no Brasil.</p>
-    </div>
-    <div>
-      <h4>Produto</h4>
-      <a href="#vagas" onclick="event.preventDefault(); scrollToSearch();">Buscar vagas</a>
-      <a href="#depoimentos">Depoimentos</a>
-      <a href="#como-funciona">Como funciona</a>
-    </div>
-    <div>
-      <h4>Suporte</h4>
-      <a href="html/central-ajuda.html" onclick="transicaoPagina(event, this.href)">Central de ajuda</a>
-      <a href="html/fale-conosco.html" onclick="transicaoPagina(event, this.href)">Fale conosco</a>
-      <a href="html/termos-uso.html" onclick="transicaoPagina(event, this.href)">Termos de uso</a>
-      <a href="html/privacidade.html" onclick="transicaoPagina(event, this.href)">Privacidade</a>
-    </div>
-  </footer>
 
-  <div class="copyright">© 2026 Spoty. Todos os direitos reservados.</div>
+  <!-- Rodapé montado pelo comum.js (o mesmo em todas as páginas) -->
+  <footer class="rodape" id="rodape"></footer>
 
-  <div id="toast"></div>
+  <div id="toast" role="status" aria-live="polite"></div>
 
   <script src="scripts/comum.js"></script>
   <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>

@@ -3,6 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="theme-color" content="#0B1E33">
   <title>Privacidade — Spoty</title>
   <link rel="stylesheet" href="../css/style.css">
 </head>
@@ -11,19 +12,26 @@
   <div class="page-transition active" aria-hidden="true"></div>
 
   <header class="header">
-    <a class="logo" href="../index.html" onclick="transicaoPagina(event, this.href)">Spoty</a>
-    <nav>
+    <a class="logo" href="../index.html" onclick="transicaoPagina(event, this.href)" aria-label="Spoty, página inicial">Spoty</a>
+    <nav aria-label="Principal">
       <a href="../index.html#vagas">Buscar vagas</a>
-      <a href="../index.html#depoimentos">Depoimentos</a>
+      <a href="../index.html#tipos">Tipos de vaga</a>
       <a href="../index.html#como-funciona">Como funciona</a>
+      <a href="central-ajuda.html" onclick="transicaoPagina(event, this.href)">Ajuda</a>
     </nav>
-    <a href="cadastro.html" class="header-btn" onclick="transicaoPagina(event, this.href)">Cadastre-se</a>
+
+    <div class="header-actions" id="headerActionsDeslogado">
+      <a href="login.html" class="btn-texto" onclick="transicaoPagina(event, this.href)">Entrar</a>
+      <a href="cadastro.html" class="btn-principal btn-pequeno" onclick="transicaoPagina(event, this.href)">Criar conta</a>
+    </div>
+
+    <a href="editar-informacoes.html" class="user-avatar" id="userMenuLogado" style="display: none;"
+       title="Meu perfil" aria-label="Abrir meu perfil" onclick="transicaoPagina(event, this.href)">--</a>
   </header>
 
   <main>
     <section class="section">
       <div class="section-heading">
-        <span class="eyebrow">Legal</span>
         <h1>Política de privacidade</h1>
         <p class="pagina-atualizado">Última atualização: setembro de 2026.</p>
       </div>
@@ -61,30 +69,13 @@
     </section>
   </main>
 
-  <footer>
-    <div>
-      <a class="logo" href="../index.html" onclick="transicaoPagina(event, this.href)">Spoty</a>
-      <p>A maneira mais fácil de encontrar, estacionar e gerenciar vagas no Brasil.</p>
-    </div>
-    <div>
-      <h4>Produto</h4>
-      <a href="../index.html#vagas">Buscar vagas</a>
-      <a href="../index.html#depoimentos">Depoimentos</a>
-      <a href="../index.html#como-funciona">Como funciona</a>
-    </div>
-    <div>
-      <h4>Suporte</h4>
-      <a href="central-ajuda.html" onclick="transicaoPagina(event, this.href)">Central de ajuda</a>
-      <a href="fale-conosco.html" onclick="transicaoPagina(event, this.href)">Fale conosco</a>
-      <a href="termos-uso.html" onclick="transicaoPagina(event, this.href)">Termos de uso</a>
-      <a href="privacidade.html" onclick="transicaoPagina(event, this.href)">Privacidade</a>
-    </div>
-  </footer>
+  <footer class="rodape" id="rodape"></footer>
 
-  <div class="copyright">© 2026 Spoty. Todos os direitos reservados.</div>
-
-  <div id="toast"></div>
+  <div id="toast" role="status" aria-live="polite"></div>
 
   <script src="../scripts/comum.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="../scripts/supabaseClient.js"></script>
+  <script src="../scripts/sessao.js"></script>
 </body>
 </html>

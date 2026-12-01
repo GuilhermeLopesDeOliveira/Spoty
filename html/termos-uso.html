@@ -3,6 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="theme-color" content="#0B1E33">
   <title>Termos de uso — Spoty</title>
   <link rel="stylesheet" href="../css/style.css">
 </head>
@@ -11,19 +12,26 @@
   <div class="page-transition active" aria-hidden="true"></div>
 
   <header class="header">
-    <a class="logo" href="../index.html" onclick="transicaoPagina(event, this.href)">Spoty</a>
-    <nav>
+    <a class="logo" href="../index.html" onclick="transicaoPagina(event, this.href)" aria-label="Spoty, página inicial">Spoty</a>
+    <nav aria-label="Principal">
       <a href="../index.html#vagas">Buscar vagas</a>
-      <a href="../index.html#depoimentos">Depoimentos</a>
+      <a href="../index.html#tipos">Tipos de vaga</a>
       <a href="../index.html#como-funciona">Como funciona</a>
+      <a href="central-ajuda.html" onclick="transicaoPagina(event, this.href)">Ajuda</a>
     </nav>
-    <a href="cadastro.html" class="header-btn" onclick="transicaoPagina(event, this.href)">Cadastre-se</a>
+
+    <div class="header-actions" id="headerActionsDeslogado">
+      <a href="login.html" class="btn-texto" onclick="transicaoPagina(event, this.href)">Entrar</a>
+      <a href="cadastro.html" class="btn-principal btn-pequeno" onclick="transicaoPagina(event, this.href)">Criar conta</a>
+    </div>
+
+    <a href="editar-informacoes.html" class="user-avatar" id="userMenuLogado" style="display: none;"
+       title="Meu perfil" aria-label="Abrir meu perfil" onclick="transicaoPagina(event, this.href)">--</a>
   </header>
 
   <main>
     <section class="section">
       <div class="section-heading">
-        <span class="eyebrow">Legal</span>
         <h1>Termos de uso</h1>
         <p class="pagina-atualizado">Última atualização: setembro de 2026.</p>
       </div>
@@ -33,12 +41,12 @@
         <p>Ao criar uma conta ou usar o Spoty, você concorda com estes Termos de Uso e com a nossa Política de Privacidade. Se não concordar com algum ponto, pedimos que não utilize a plataforma.</p>
 
         <h2>2. Uso do serviço</h2>
-        <p>O Spoty conecta motoristas a vagas de estacionamento disponíveis, rotativas, privativas ou mensais. O serviço deve ser usado apenas para fins pessoais e de acordo com a legislação vigente.</p>
+        <p>O Spoty mostra estacionamentos particulares, áreas de Zona Azul e vagas gratuitas perto de um destino escolhido. O serviço deve ser usado apenas para fins pessoais e de acordo com a legislação vigente.</p>
 
         <h2>3. Cadastro e conta</h2>
         <p>Você é responsável por manter seus dados de cadastro atualizados e pela confidencialidade da sua senha. Todas as atividades realizadas na sua conta são de sua responsabilidade.</p>
 
-        <h2>4. Pagamentos e cancelamentos</h2>
+        <h2>4. Preços e informações dos locais</h2>
         <ul>
           <li>Os valores das vagas são definidos pelos estacionamentos e pelas prefeituras, e podem mudar sem aviso.</li>
           <li>As informações sobre locais, preços e regras podem estar desatualizadas. Confira sempre a sinalização no local.</li>
@@ -60,30 +68,13 @@
     </section>
   </main>
 
-  <footer>
-    <div>
-      <a class="logo" href="../index.html" onclick="transicaoPagina(event, this.href)">Spoty</a>
-      <p>A maneira mais fácil de encontrar, estacionar e gerenciar vagas no Brasil.</p>
-    </div>
-    <div>
-      <h4>Produto</h4>
-      <a href="../index.html#vagas">Buscar vagas</a>
-      <a href="../index.html#depoimentos">Depoimentos</a>
-      <a href="../index.html#como-funciona">Como funciona</a>
-    </div>
-    <div>
-      <h4>Suporte</h4>
-      <a href="central-ajuda.html" onclick="transicaoPagina(event, this.href)">Central de ajuda</a>
-      <a href="fale-conosco.html" onclick="transicaoPagina(event, this.href)">Fale conosco</a>
-      <a href="termos-uso.html" onclick="transicaoPagina(event, this.href)">Termos de uso</a>
-      <a href="privacidade.html" onclick="transicaoPagina(event, this.href)">Privacidade</a>
-    </div>
-  </footer>
+  <footer class="rodape" id="rodape"></footer>
 
-  <div class="copyright">© 2026 Spoty. Todos os direitos reservados.</div>
-
-  <div id="toast"></div>
+  <div id="toast" role="status" aria-live="polite"></div>
 
   <script src="../scripts/comum.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="../scripts/supabaseClient.js"></script>
+  <script src="../scripts/sessao.js"></script>
 </body>
 </html>

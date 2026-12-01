@@ -177,10 +177,13 @@ function iniciarMapaReal(lat, lng) {
 
   const coordenada = garantirCoordenadaNoBrasil(lat, lng);
 
-  mapaSpoty = L.map(mapaEl, { zoomControl: true }).setView(
+  // Zoom no canto de baixo: o topo do mapa fica livre para a barra do destino
+  mapaSpoty = L.map(mapaEl, { zoomControl: false }).setView(
     [coordenada.lat, coordenada.lng],
     ZOOM_PADRAO
   );
+
+  L.control.zoom({ position: "bottomright", zoomInTitle: "Aproximar", zoomOutTitle: "Afastar" }).addTo(mapaSpoty);
 
   L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", {
     maxZoom: 19,
