@@ -5,21 +5,6 @@
 // - Ninguém logado -> mostra os botões "Criar cadastro" e "Entrar".
 // - Alguém logado  -> mostra o círculo com as iniciais e o menu do usuário.
 
-// Pega as iniciais do nome para usar como "foto" do usuário
-// Ex.: "Lucas Silva" -> "LS" | "Lucas" -> "LU"
-function pegarIniciais(nome) {
-  const partes = nome.trim().split(/\s+/);
-
-  if (partes.length === 1) {
-    return partes[0].substring(0, 2).toUpperCase();
-  }
-
-  const primeiraLetra = partes[0].charAt(0);
-  const ultimaLetra = partes[partes.length - 1].charAt(0);
-
-  return (primeiraLetra + ultimaLetra).toUpperCase();
-}
-
 // Descobre se o usuário é dono: só é dono quem tem uma linha na tabela "donos".
 // Se a consulta falhar (ex.: tabela ainda não criada), trata como cliente.
 async function usuarioEhDono(usuarioId) {
@@ -125,19 +110,6 @@ async function sair() {
 
   // Atualiza o cabeçalho na hora (sem precisar recarregar a página)
   verificarSessao();
-}
-
-// mostrarToast pode não existir em todas as páginas que usam sessao.js
-function mostrarToast(mensagem) {
-  const toast = document.getElementById("toast");
-  if (!toast) {
-    return;
-  }
-  toast.textContent = mensagem;
-  toast.classList.add("show");
-  setTimeout(function () {
-    toast.classList.remove("show");
-  }, 3000);
 }
 
 verificarSessao();

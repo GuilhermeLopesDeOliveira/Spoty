@@ -1,5 +1,5 @@
 // ==========================================
-// SPOTY - SCRIPT PRINCIPAL
+// SPOTY - PÁGINA INICIAL (busca e mapa)
 // ==========================================
 
 // ==========================================
@@ -7,7 +7,6 @@
 // ==========================================
 
 const searchInput = document.getElementById("searchInput");
-const toast = document.getElementById("toast");
 
 // ==========================================
 // ROLAR ATÉ A ÁREA DE BUSCA
@@ -51,7 +50,7 @@ function buscarVagas() {
     return;
   }
 
-  mostrarToast(`Buscando vagas próximas de ${endereco}...`);
+  mostrarToast(`Procurando "${endereco}" no mapa...`);
 
   // Busca as coordenadas do endereço digitado e atualiza o mapa real
   buscarCoordenadasEAtualizarMapa(endereco);
@@ -258,7 +257,7 @@ function buscarCoordenadasEAtualizarMapa(endereco) {
       const lng = parseFloat(dados[0].lon);
       centralizarMapa(lat, lng, true, endereco);
 
-      mostrarToast(`Mapa centralizado em ${endereco}.`);
+      mostrarToast(`Mostrando estacionamentos perto de ${endereco}.`);
     })
     .catch(function (erro) {
       console.error("Erro ao buscar endereço:", erro);
@@ -276,29 +275,6 @@ function iniciarLocalizacaoDoMapa() {
 iniciarLocalizacaoDoMapa();
 
 // ==========================================
-// SISTEMA DE TOAST
-// ==========================================
-
-function mostrarToast(mensagem) {
-  // Se o elemento toast não existir, usa alert como alternativa
-  if (!toast) {
-    alert(mensagem);
-    return;
-  }
-
-  // Define o texto
-  toast.textContent = mensagem;
-
-  // Adiciona a classe "show"
-  toast.classList.add("show");
-
-  // Remove depois de 3 segundos
-  setTimeout(() => {
-    toast.classList.remove("show");
-  }, 3000);
-}
-
-// ==========================================
 // BUSCAR AO PRESSIONAR ENTER
 // ==========================================
 
@@ -309,41 +285,6 @@ if (searchInput) {
     }
   });
 }
-
-// ==========================================
-// TRANSIÇÃO ENTRE PÁGINAS
-// ==========================================
-
-const pageTransition = document.querySelector(".page-transition");
-
-function transicaoPagina(event, destino) {
-  event.preventDefault();
-
-  if (!pageTransition) {
-    window.location.href = destino;
-    return;
-  }
-
-  pageTransition.classList.add("active");
-
-  setTimeout(function () {
-    window.location.href = destino;
-  }, 420);
-}
-
-// Remove a cortina assim que a página estiver visível
-// (inclui volta pelo botão do navegador, que não dispara DOMContentLoaded)
-window.addEventListener("pageshow", function () {
-  if (pageTransition) {
-    requestAnimationFrame(function () {
-      pageTransition.classList.remove("active");
-    });
-  }
-});
-
-// ==========================================
-// INICIALIZAÇÃO
-// ==========================================
 
 // ==========================================
 // ROLAGEM SUAVE AO ABRIR COM UMA ÂNCORA

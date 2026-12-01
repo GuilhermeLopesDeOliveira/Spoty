@@ -5,23 +5,6 @@
 const loginForm = document.getElementById("loginForm");
 const emailLogin = document.getElementById("identificadorLogin");
 const senhaLogin = document.getElementById("senhaLogin");
-const toast = document.getElementById("toast");
-
-// ==========================================
-// MOSTRAR OU OCULTAR A SENHA
-// ==========================================
-
-function alternarVisibilidadeSenha(idDoCampo, botao) {
-  const campo = document.getElementById(idDoCampo);
-
-  if (campo.type === "password") {
-    campo.type = "text";
-    botao.textContent = "Ocultar";
-  } else {
-    campo.type = "password";
-    botao.textContent = "Mostrar";
-  }
-}
 
 // ==========================================
 // PARA ONDE IR DEPOIS DO LOGIN
@@ -102,48 +85,41 @@ if (loginForm) {
 }
 
 // ==========================================
-// MENSAGEM (TOAST)
+// ESQUECI MINHA SENHA
 // ==========================================
+// Envia um e-mail com um link. Ao clicar nele, a pessoa entra na conta
+// e cai na tela "Editar informações", onde pode criar uma senha nova.
+// (No Supabase, o endereço do site precisa estar em
+// Authentication > URL Configuration > Redirect URLs.)
 
-function mostrarToast(mensagem) {
-  if (!toast) {
-    alert(mensagem);
-    return;
-  }
+const botaoEsqueci = document.getElementById("esqueciSenha");
 
-  toast.textContent = mensagem;
-  toast.classList.add("show");
+if (botaoEsqueci) {
+  botaoEsqueci.addEventListener("click", async function () {
+    const email = emailLogin.value.trim();
 
-  setTimeout(function () {
-    toast.classList.remove("show");
-  }, 3000);
-}
+    if (email === "" || !emailLogin.checkValidity()) {
+      mostrarToast("Digite seu e-mail no campo acima e toque de novo.");
+      emailLogin.focus();
+      return;
+    }
 
-// ==========================================
-// TRANSIÇÃO ENTRE PÁGINAS
-// ==========================================
+    botaoEsqueci.disabled = true;
 
-const pageTransition = document.querySelector(".page-transition");
-
-function transicaoPagina(event, destino) {
-  event.preventDefault();
-
-  if (!pageTransition) {
-    window.location.href = destino;
-    return;
-  }
-
-  pageTransition.classList.add("active");
-
-  setTimeout(function () {
-    window.location.href = destino;
-  }, 420);
-}
-
-window.addEventListener("pageshow", function () {
-  if (pageTransition) {
-    requestAnimationFrame(function () {
-      pageTransition.classList.remove("active");
+    const destino = new URL("editar-informacoes.html", window.location.href).href;
+    const { error } = await supabaseClient.auth.resetPasswordForEmail(email, {
+      redirectTo: destino
     });
-  }
-});
+
+    botaoEsqueci.disabled = false;
+
+    if (error) {
+      console.error("Erro ao pedir nova senha:", error);
+      mostrarToast("Não foi possível enviar agora. Tente de novo em alguns minutos.");
+      return;
+    }
+
+    // Mesma mensagem exista ou não a conta (não revela quem tem cadastro)
+    mostrarToast("Se esse e-mail tiver conta, você vai receber um link para criar uma senha nova.");
+  });
+}
