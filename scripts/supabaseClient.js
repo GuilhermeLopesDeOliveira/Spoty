@@ -25,7 +25,9 @@
   }
 })();
 
-const supabaseClient = window.supabase.createClient(
-  "https://gboxgtwffoqlqfatqxik.supabase.co",
-  "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Imdib3hndHdmZm9xbHFmYXRxeGlrIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODk1ODg5ODQsImV4cCI6MjEwNTE2NDk4NH0.6fjsNoqRIIeH0esXcAAuYSHsTIeB22wyMjdb_sod1Do"
-);
+// Endereço do projeto e chave pública (anon). A chave pode ficar aqui:
+// quem protege os dados são as regras de RLS do banco.
+const SUPABASE_URL = "https://gboxgtwffoqlqfatqxik.supabase.co";
+const SUPABASE_CHAVE_PUBLICA = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Imdib3hndHdmZm9xbHFmYXRxeGlrIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODk1ODg5ODQsImV4cCI6MjEwNTE2NDk4NH0.6fjsNoqRIIeH0esXcAAuYSHsTIeB22wyMjdb_sod1Do";
+
+const supabaseClient = window.supabase.createClient(SUPABASE_URL, SUPABASE_CHAVE_PUBLICA);

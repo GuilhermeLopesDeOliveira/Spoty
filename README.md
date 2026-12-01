@@ -1,46 +1,34 @@
 # Spoty — Plataforma de Busca por Vagas de Estacionamento
 
-O **Spoty** é um projeto acadêmico que ajuda motoristas a encontrar estacionamentos com vagas livres e ajuda donos de estacionamento a aparecer para quem está procurando.
+O **Spoty** é um projeto acadêmico que ajuda motoristas a encontrar onde estacionar perto de onde vão: estacionamentos particulares, Zona Azul e vagas gratuitas.
 
-O motorista vê no mapa os estacionamentos próximos, quantas vagas cada um tem livres, o preço por hora e o horário, e abre a rota até lá. O dono cadastra o estacionamento e atualiza as vagas livres pelo painel, com botões de + e −.
+A pessoa escolhe o destino e a distância que aceita andar, vê as opções no mapa e numa lista ordenada pela distância, e abre a rota até lá.
 
 O projeto está em estado de MVP (*Minimum Viable Product*, ou Produto Mínimo Viável).
 
 ## Funcionalidades
 
-### Para o motorista
-- **Busca por destino:** escolha para onde vai (busca de endereço, toque no mapa ou "Usar minha localização") e a distância máxima (100 m, 200 m, 500 m, 1 km ou um valor personalizado de 50 m a 3 km). Um círculo mostra a área da busca no mapa.
-- **Três tipos de vaga**, com cor própria e filtros: **Particular** (amarelo), **Zona Azul** (azul) e **Gratuita** (verde).
-- **Lista de resultados** ordenada pela distância até o destino, com endereço, preço, horário, vagas livres (quando houver) e a fonte do dado.
-- **Mapa de vagas:** sem destino escolhido, o mapa mostra os estacionamentos do Spoty da área visível, com o número de vagas livres.
-- **Detalhes do estacionamento:** endereço, vagas livres, preço por hora, horário e há quanto tempo a informação foi atualizada.
-- **Como chegar:** abre a rota no aplicativo de mapas.
-- **Busca por endereço** (Nominatim/OpenStreetMap) e **"Usar minha localização"** (GPS do navegador).
-- **Depoimentos:** quem tem conta pode publicar, editar ou excluir o próprio depoimento.
+- **Busca por destino:** escolha para onde vai (busca de endereço, toque no mapa ou "Usar minha localização") e a distância máxima (100 m, 200 m, 500 m, 1 km ou personalizada, de 50 m a 3 km). Um círculo mostra a área no mapa.
+- **Três tipos de vaga**, com cor e filtro próprios: **Particular** (amarelo), **Zona Azul** (azul) e **Gratuita** (verde).
+- **Lista de resultados** ordenada pela distância até o destino, com endereço, preço, horário e fonte do dado, e o botão **Como chegar**.
+- **Busca rápida:** os dados do OpenStreetMap ficam guardados no banco por região. A primeira busca numa região leva alguns segundos; as próximas saem na hora, para qualquer pessoa.
+- **Conta:** cadastro, login, recuperação de senha por e-mail e **Meu perfil** (abre ao tocar na foto), com as abas **Dados pessoais** e **Login e segurança** (troca de senha e e-mail sempre pedindo a senha atual).
+- **Depoimentos** e **Fale conosco**.
 
-### Para o dono de estacionamento
-- **Virar dono** com CPF ou CNPJ (com validação dos dígitos verificadores).
-- **Painel do dono:** cadastrar estacionamentos (o endereço vira um pino no mapa), atualizar vagas livres, tirar do mapa temporariamente e excluir.
+### De onde vêm os dados
+| Fonte | O que traz |
+|---|---|
+| OpenStreetMap (Overpass API) | Estacionamentos e vagas na rua marcados como pagos, gratuitos ou rotativos |
+| Tabela `locais_publicos` | Locais conferidos pela equipe (particular, Zona Azul ou gratuita) |
 
-### Conta
-- Cadastro, login e saída. **Meu perfil** (nome, usuário e telefone) e **Login e segurança** (troca de senha e de e-mail, sempre pedindo a senha atual) ficam em páginas separadas. **Recuperação de senha por e-mail**: o link do e-mail abre a tela "Criar nova senha" (`html/nova-senha.html`).
-- Formulário **Fale conosco** que grava as mensagens no banco.
+Não existe base aberta nacional com a localização da Zona Azul, e a cobertura do OpenStreetMap varia por bairro. Para melhorar uma região, cadastre pontos em `locais_publicos` pelo painel do Supabase (**Table Editor > locais_publicos > Insert row**) com categoria (`particular`, `zona_azul` ou `gratuita`), nome, latitude, longitude, preço (`preco_texto`) e regras (horários).
 
-### De onde vêm os dados da busca
-| Tipo | Fonte | Vagas livres? |
-|---|---|---|
-| Particular | Estacionamentos cadastrados pelos donos no Spoty | Sim, informadas pelo dono |
-| Particular | Estacionamentos pagos do OpenStreetMap | Não |
-| Zona Azul | Tabela `locais_publicos` (conferidos pela equipe) e ruas marcadas como pagas no OpenStreetMap | Não |
-| Gratuita | Tabela `locais_publicos` e estacionamentos/ruas marcados como gratuitos no OpenStreetMap | Não |
-
-Não existe uma base aberta nacional com a localização das vagas de Zona Azul, e a cobertura do OpenStreetMap varia por bairro. Para melhorar os resultados de uma região, cadastre pontos na tabela `locais_publicos` pelo painel do Supabase (**Table Editor > locais_publicos > Insert row**), informando categoria (`zona_azul` ou `gratuita`), nome, latitude, longitude, preço (`preco_texto`) e regras (horários).
+O Spoty **não** mostra se as vagas estão ocupadas no momento.
 
 ### Ainda não implementado
-- Reservas de vagas.
-- Pagamentos e assinaturas.
+- Ocupação das vagas em tempo real.
+- Reserva e pagamento pelo app.
 - Aplicativo mobile.
-- Contagem automática de vagas (hoje o número é informado manualmente pelo dono).
 
 ## Tecnologias utilizadas
 
@@ -57,7 +45,7 @@ Não existe uma base aberta nacional com a localização das vagas de Zona Azul,
 ```text
 .
 ├── index.html                 Página inicial (busca + mapa + depoimentos)
-├── html/                      Demais páginas (login, cadastro, painel do dono...)
+├── html/                      Demais páginas (login, cadastro, meu perfil...)
 ├── css/style.css              Estilos de todo o site
 ├── scripts/
 │   ├── comum.js               Funções usadas em todas as páginas (toast, transição, iniciais)
@@ -65,13 +53,14 @@ Não existe uma base aberta nacional com a localização das vagas de Zona Azul,
 │   ├── sessao.js              Cabeçalho: mostra "Entrar" ou o menu do usuário
 │   ├── script.js              Página inicial: busca, GPS e mapa
 │   ├── mapa-vagas.js          Busca por destino, raio, categorias e lista de resultados
-│   ├── conta.js               Parte comum de "Meu perfil" e "Login e segurança"
+│   ├── conta.js               Meu perfil: topo e abas
 │   ├── depoimentos.js         Carrossel e formulário de depoimentos
-│   ├── cadastro.js / login.js / editar-informacoes.js / conectado.js
-│   ├── virar-dono.js          Cadastro do dono (CPF/CNPJ)
-│   ├── painel-dono.js         Gestão dos estacionamentos
+│   ├── cadastro.js / login.js / nova-senha.js
+│   ├── editar-informacoes.js  Meu perfil > Dados pessoais
+│   ├── seguranca.js           Meu perfil > Login e segurança
 │   └── fale-conosco.js        Formulário de contato
 ├── supabase/schema.sql        Tabelas, gatilhos e regras de acesso (RLS) do banco
+├── supabase/functions/vagas-osm/  Função que guarda os dados do OpenStreetMap (cache)
 ├── Documentação/              Backlog e relatório do projeto (PDF)
 ├── Modelagem Visual/          Diagramas de casos de uso e de classes, wireframes
 └── imagens/
@@ -112,16 +101,15 @@ Abra a pasta no Visual Studio Code e use a extensão **Live Server** (botão "Go
 
 - Cada tabela tem RLS ligado. Em resumo:
   - **profiles:** cada pessoa só lê e edita o próprio perfil. O perfil é criado por um gatilho no cadastro.
-  - **donos:** cada pessoa só pode cadastrar a si mesma como dona.
-  - **estacionamentos:** todos veem os que estão ativos, mas só o dono cria, edita ou exclui os seus.
+  - **locais_publicos:** todos leem; só a equipe cadastra, pelo painel do Supabase.
+  - **cache_osm:** só a função `vagas-osm` lê e grava.
   - **feedbacks:** todos leem. Cada pessoa só mexe no próprio depoimento, e o nome exibido vem do perfil.
   - **contatos:** qualquer pessoa envia, mas ninguém lê pelo site (só pelo painel do Supabase).
 - Os textos dos usuários são inseridos na página com `textContent`, nunca com `innerHTML`, para evitar injeção de código.
-- O painel do dono mostra só os 4 últimos dígitos do CPF/CNPJ.
 
 ## Limitações conhecidas
 
-- O número de vagas livres é informado pelo dono e não é medido automaticamente. Por isso cada pino mostra há quanto tempo foi atualizado.
+- O Spoty não sabe se as vagas estão ocupadas no momento; mostra onde estacionar, com preço e horário quando disponíveis.
 - Os termos de uso e a política de privacidade são textos de projeto acadêmico e precisam de revisão jurídica antes de qualquer uso real.
 - A busca de endereços usa o servidor público do Nominatim, que tem limite de uso. Para muitos acessos seria preciso um serviço próprio ou pago.
 

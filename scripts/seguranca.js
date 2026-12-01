@@ -1,5 +1,5 @@
 // ==========================================
-// SPOTY - LOGIN E SEGURANÇA
+// SPOTY - MEU PERFIL > ABA "LOGIN E SEGURANÇA"
 // ==========================================
 // Troca de senha e de e-mail, separada do perfil.
 // Toda troca pede a SENHA ATUAL: se alguém encontrar o computador
@@ -129,7 +129,7 @@ emailForm.addEventListener("submit", async function (event) {
 
   const { error } = await supabaseClient.auth.updateUser(
     { email: novoEmail },
-    { emailRedirectTo: new URL("seguranca.html", window.location.href).href }
+    { emailRedirectTo: new URL("editar-informacoes.html#seguranca", window.location.href).href }
   );
   botao.disabled = false;
 

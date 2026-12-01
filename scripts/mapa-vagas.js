@@ -1,18 +1,23 @@
 // ==========================================
-// SPOTY - VAGAS NO MAPA E BUSCA POR DESTINO
+// SPOTY - BUSCA DE VAGAS POR DESTINO
 // ==========================================
-// Dois modos:
+// A pessoa escolhe para onde vai (busca de endereço, toque no mapa ou
+// "Usar minha localização") e a distância máxima. O Spoty mostra, dentro
+// desse raio, três tipos de opção:
+//   - Particular: estacionamentos pagos
+//   - Zona Azul:  estacionamento rotativo na rua
+//   - Gratuita:   onde dá para parar sem pagar
 //
-// 1) SEM DESTINO (ao abrir a página): mostra os estacionamentos
-//    cadastrados no Spoty que estão na área visível do mapa.
+// De onde vêm os dados:
+//   1) Tabela "locais_publicos": locais conferidos pela equipe do Spoty.
+//   2) OpenStreetMap: estacionamentos e vagas na rua. Para ser rápido,
+//      o resultado fica guardado no banco (função "vagas-osm") em
+//      "quadros" de ~1 km. O navegador só consulta o OpenStreetMap para
+//      os quadros que ainda não foram guardados, e depois guarda o que
+//      encontrou. A próxima busca na mesma região sai do banco na hora.
 //
-// 2) COM DESTINO: a pessoa escolhe para onde vai (busca de endereço,
-//    toque no mapa ou "Usar minha localização") e a distância máxima.
-//    O Spoty junta três fontes e mostra tudo dentro do raio:
-//      - Estacionamentos cadastrados pelos donos (tabela "estacionamentos")
-//      - Zona Azul e vagas gratuitas conferidas pela equipe ("locais_publicos")
-//      - Estacionamentos e vagas de rua do OpenStreetMap (Overpass API)
-//    Cada opção é classificada em: particular, zona_azul ou gratuita.
+// Os resultados aparecem aos poucos: primeiro o que já está pronto,
+// depois o que chega do OpenStreetMap.
 //
 // Depende de: Leaflet, supabaseClient.js e script.js (mapaSpoty).
 
@@ -23,27 +28,27 @@
 
   // ---------- Configurações ----------
 
-  const ZOOM_MINIMO_PARA_BUSCAR = 11;
-  const LIMITE_DE_PINOS = 200;
-  const RAIO_PADRAO = 500; // metros
+  const RAIO_PADRAO = 500;   // metros
   const RAIO_MINIMO = 50;
   const RAIO_MAXIMO = 3000;
-  const CATEGORIAS = {
-    particular: { nome: "Particular", letra: "P" },
-    zona_azul: { nome: "Zona Azul", letra: "Z" },
-    gratuita: { nome: "Gratuita", letra: "G" }
-  };
-  // Servidores públicos do OpenStreetMap (se o primeiro falhar, tenta o próximo)
-  // Os dois primeiros são consultados AO MESMO TEMPO (vale o que responder
-  // primeiro); o terceiro só é usado se os dois falharem.
+  const LIMITE_DE_RESULTADOS = 200;
+  const TAMANHO_QUADRO = 0.01; // mesmo valor da função vagas-osm
+  const ENDERECO_CACHE = SUPABASE_URL + "/functions/v1/vagas-osm";
+  // Consultados um de cada vez (o servidor público limita quem pede demais)
   const SERVIDORES_OVERPASS = [
     "https://overpass-api.de/api/interpreter",
     "https://overpass.private.coffee/api/interpreter",
     "https://overpass.kumi.systems/api/interpreter"
   ];
-  const TEMPO_LIMITE_OSM = 30000; // 30 s
-  // Vagas na rua são muitas; acima deste raio a consulta fica pesada demais
-  const RAIO_MAXIMO_RUA = 2000;
+  const TEMPO_LIMITE_POR_SERVIDOR = 12000;
+  const CHAVES_RUA = ["parking:both", "parking:left", "parking:right",
+    "parking:lane:both", "parking:lane:left", "parking:lane:right"];
+  const ETIQUETAS_UTEIS = /^(name|operator|fee|access|parking|capacity|charge|opening_hours|addr:street|addr:housenumber|highway|zone|amenity)$|^parking:/;
+  const CATEGORIAS = {
+    particular: { nome: "Particular", letra: "P" },
+    zona_azul: { nome: "Zona Azul", letra: "Z" },
+    gratuita: { nome: "Gratuita", letra: "G" }
+  };
 
   // ---------- Elementos da página ----------
 
@@ -64,16 +69,18 @@
   let destino = null;          // { lat, lng, nome }
   let raio = RAIO_PADRAO;
   let filtro = "todas";
-  let resultados = [];         // opções encontradas para o destino atual
+  let resultados = [];
+  let avisos = [];
+  let carregandoOsm = false;
   let pinoDestino = null;
   let circuloRaio = null;
-  let esperaMovimento = null;
   let buscaAtual = 0;
-  let ultimosAvisos = [];
-  let controleOsm = null;      // permite cancelar a consulta anterior
   let esperaDestino = null;
+  let controleOsm = null;
   const pinosPorId = {};
-  const cacheOsm = {};
+  const elementosOsm = {};     // memória da página: quadro -> elementos
+
+  atualizarContador("Escolha um destino");
 
   // ==========================================
   // FUNÇÕES DE APOIO
@@ -90,7 +97,6 @@
     return el;
   }
 
-  // Distância em metros entre dois pontos (fórmula de Haversine)
   function distanciaEmMetros(lat1, lng1, lat2, lng2) {
     const R = 6371000;
     const rad = Math.PI / 180;
@@ -110,75 +116,38 @@
     return metros < 1000 ? metros + " m" : (metros / 1000).toLocaleString("pt-BR") + " km";
   }
 
-  function formatarPreco(valor) {
-    if (valor === null || valor === undefined) return null;
-    if (Number(valor) === 0) return "Gratuito";
-    return Number(valor).toLocaleString("pt-BR", { style: "currency", currency: "BRL" }) + "/hora";
-  }
-
-  function tempoDesde(dataTexto) {
-    const minutos = Math.floor((Date.now() - new Date(dataTexto).getTime()) / 60000);
-    if (minutos < 1) return "agora mesmo";
-    if (minutos < 60) return "há " + minutos + " min";
-    const horas = Math.floor(minutos / 60);
-    if (horas < 24) return "há " + horas + " h";
-    const dias = Math.floor(horas / 24);
-    return "há " + dias + (dias === 1 ? " dia" : " dias");
-  }
-
-  // Retângulo que contém o círculo do raio (para filtrar no banco)
   function caixaDoRaio(lat, lng, metros) {
     const dLat = metros / 111320;
     const dLng = metros / (111320 * Math.cos(lat * Math.PI / 180));
     return { sul: lat - dLat, norte: lat + dLat, oeste: lng - dLng, leste: lng + dLng };
   }
 
-  // ==========================================
-  // FONTES DE DADOS
-  // ==========================================
+  const indice = function (valor) { return Math.floor(valor / TAMANHO_QUADRO); };
+  const nomeDoQuadro = function (i, j) { return i + "_" + j; };
 
-  // 1) Estacionamentos cadastrados no Spoty (com vagas livres informadas)
-  async function buscarEstacionamentosSpoty(caixa) {
-    const { data, error } = await supabaseClient
-      .from("estacionamentos")
-      .select("id, nome, endereco, lat, lng, total_vagas, vagas_livres, preco_hora, horario, atualizado_em")
-      .eq("ativo", true)
-      .gte("lat", caixa.sul).lte("lat", caixa.norte)
-      .gte("lng", caixa.oeste).lte("lng", caixa.leste)
-      .limit(LIMITE_DE_PINOS);
-
-    if (error) throw error;
-
-    return data.map(function (est) {
-      return {
-        id: "spoty-" + est.id,
-        categoria: "particular",
-        fonte: "Spoty",
-        nome: est.nome,
-        endereco: est.endereco,
-        lat: est.lat,
-        lng: est.lng,
-        preco: formatarPreco(est.preco_hora),
-        horario: est.horario,
-        vagasLivres: est.vagas_livres,
-        totalVagas: est.total_vagas,
-        atualizadoEm: est.atualizado_em
-      };
-    });
+  function quadrosDoRaio(lat, lng, metros) {
+    const c = caixaDoRaio(lat, lng, metros);
+    const lista = [];
+    for (let i = indice(c.sul); i <= indice(c.norte); i++) {
+      for (let j = indice(c.oeste); j <= indice(c.leste); j++) lista.push(nomeDoQuadro(i, j));
+    }
+    return lista;
   }
 
-  // 2) Zona Azul e vagas gratuitas conferidas pela equipe
-  async function buscarLocaisPublicos(caixa) {
+  // ==========================================
+  // FONTE 1: LOCAIS CONFERIDOS PELA EQUIPE
+  // ==========================================
+
+  async function buscarLocaisDaEquipe(caixa) {
     const { data, error } = await supabaseClient
       .from("locais_publicos")
       .select("id, categoria, nome, endereco, lat, lng, total_vagas, preco_texto, regras, conferido_em")
       .gte("lat", caixa.sul).lte("lat", caixa.norte)
       .gte("lng", caixa.oeste).lte("lng", caixa.leste)
-      .limit(LIMITE_DE_PINOS);
+      .limit(LIMITE_DE_RESULTADOS);
 
-    // Se a tabela ainda não existir, segue sem ela
     if (error) {
-      console.warn("locais_publicos indisponível:", error.message);
+      console.warn("[Spoty] locais_publicos indisponível:", error.message);
       return [];
     }
 
@@ -199,140 +168,187 @@
     });
   }
 
-  // 3) OpenStreetMap: estacionamentos e vagas na rua ao redor do destino
-  function montarConsultaOverpass(lat, lng, metros) {
-    const centro = lat.toFixed(6) + "," + lng.toFixed(6);
-    const perto = "(around:" + metros + "," + centro + ")";
-    const pertoRua = "(around:" + Math.min(metros, RAIO_MAXIMO_RUA) + "," + centro + ")";
-    // Chaves escritas uma a uma (sem expressão regular): a consulta fica bem mais rápida
-    const ruas = ["parking:both", "parking:left", "parking:right",
-      "parking:lane:both", "parking:lane:left", "parking:lane:right"]
-      .map(function (chave) { return 'way["' + chave + '"]' + pertoRua + ";"; })
-      .join("");
-    return "[out:json][timeout:25];(" +
-      'nwr["amenity"="parking"]' + perto + ";" +
-      ruas +
-      ");out tags center 400;";
-  }
+  // ==========================================
+  // FONTE 2: OPENSTREETMAP (com cache no banco)
+  // ==========================================
 
-  // Lê as etiquetas de vaga na rua: "parking:both:fee", "parking:condition:right" etc.
-  function etiquetasDeRua(tags) {
-    const valores = [];
-    Object.keys(tags).forEach(function (chave) {
-      if (/^parking:(lane:|condition:)?(both|left|right)(:|$)/.test(chave)) {
-        valores.push(chave + "=" + tags[chave]);
-      }
+  // 2a) Pede ao banco o que já está guardado para estes quadros
+  async function lerCache(lat, lng, metros, sinal) {
+    const url = ENDERECO_CACHE + "?lat=" + lat.toFixed(6) + "&lng=" + lng.toFixed(6) + "&raio=" + metros;
+    const resposta = await fetch(url, {
+      headers: { apikey: SUPABASE_CHAVE_PUBLICA },
+      signal: sinal
     });
-    return valores.join(";");
+    if (!resposta.ok) throw new Error("cache respondeu " + resposta.status);
+    return resposta.json(); // { elementos, quadros, faltando }
   }
 
-  // Decide a categoria de um elemento do OpenStreetMap (ou null para ignorar)
-  function classificarOsm(tags) {
+  // 2b) Consulta o OpenStreetMap só para os quadros que faltam
+  async function consultarOverpass(quadros, sinal) {
+    const is = quadros.map(function (q) { return Number(q.split("_")[0]); });
+    const js = quadros.map(function (q) { return Number(q.split("_")[1]); });
+    const sul = Math.min.apply(null, is) * TAMANHO_QUADRO;
+    const norte = (Math.max.apply(null, is) + 1) * TAMANHO_QUADRO;
+    const oeste = Math.min.apply(null, js) * TAMANHO_QUADRO;
+    const leste = (Math.max.apply(null, js) + 1) * TAMANHO_QUADRO;
+    const caixa = "(" + [sul, oeste, norte, leste].map(function (n) { return n.toFixed(5); }).join(",") + ")";
+    const ruas = CHAVES_RUA.map(function (c) { return 'way["' + c + '"]' + caixa + ";"; }).join("");
+    const consulta = "[out:json][timeout:20];(" + 'nwr["amenity"="parking"]' + caixa + ";" + ruas + ");out tags center;";
+
+    let ultimoErro = null;
+    for (const servidor of SERVIDORES_OVERPASS) {
+      if (sinal.aborted) throw new DOMException("Cancelado", "AbortError");
+      const controle = new AbortController();
+      const cancelar = function () { controle.abort(); };
+      sinal.addEventListener("abort", cancelar);
+      const limite = setTimeout(cancelar, TEMPO_LIMITE_POR_SERVIDOR);
+      try {
+        const resposta = await fetch(servidor, {
+          method: "POST",
+          body: "data=" + encodeURIComponent(consulta),
+          headers: { "Content-Type": "application/x-www-form-urlencoded; charset=UTF-8" },
+          signal: controle.signal
+        });
+        if (!resposta.ok) throw new Error(servidor + " respondeu " + resposta.status);
+        const json = await resposta.json();
+        return json.elements || [];
+      } catch (erro) {
+        if (sinal.aborted) throw erro;
+        ultimoErro = erro;
+        console.warn("[Spoty] OpenStreetMap falhou em", servidor, erro.message || erro);
+      } finally {
+        clearTimeout(limite);
+        sinal.removeEventListener("abort", cancelar);
+      }
+    }
+    throw ultimoErro || new Error("OpenStreetMap indisponível");
+  }
+
+  // Formato compacto (igual ao guardado no banco)
+  function simplificar(el) {
+    const lat = el.lat !== undefined ? el.lat : el.center && el.center.lat;
+    const lng = el.lon !== undefined ? el.lon : el.center && el.center.lon;
+    if (lat === undefined || lng === undefined) return null;
+    const tags = {};
+    Object.keys(el.tags || {}).forEach(function (k) {
+      if (ETIQUETAS_UTEIS.test(k)) tags[k] = String(el.tags[k]);
+    });
+    return { id: el.type + "-" + el.id, lat: lat, lng: lng, tags: tags };
+  }
+
+  // 2c) Junta tudo: cache + OpenStreetMap, e guarda o que for novo
+  async function buscarOpenStreetMap(lat, lng, metros, sinal) {
+    const quadros = quadrosDoRaio(lat, lng, metros);
+    let faltando = quadros.filter(function (q) { return !elementosOsm[q]; });
+
+    if (faltando.length > 0) {
+      try {
+        const cache = await lerCache(lat, lng, metros, sinal);
+        const porQuadro = {};
+        cache.quadros.forEach(function (q) { if (cache.faltando.indexOf(q) === -1) porQuadro[q] = []; });
+        cache.elementos.forEach(function (el) {
+          const q = nomeDoQuadro(indice(el.lat), indice(el.lng));
+          if (porQuadro[q]) porQuadro[q].push(el);
+        });
+        Object.keys(porQuadro).forEach(function (q) { elementosOsm[q] = porQuadro[q]; });
+        console.info("[Spoty] Cache: " + (cache.quadros.length - cache.faltando.length) + " de " + cache.quadros.length + " quadros já guardados");
+      } catch (erro) {
+        if (sinal.aborted) throw erro;
+        console.warn("[Spoty] Cache indisponível, consultando o OpenStreetMap direto", erro);
+      }
+      faltando = quadros.filter(function (q) { return !elementosOsm[q]; });
+    }
+
+    if (faltando.length > 0) {
+      const inicio = performance.now();
+      const brutos = await consultarOverpass(faltando, sinal);
+      const novos = {};
+      faltando.forEach(function (q) { novos[q] = []; });
+      brutos.forEach(function (bruto) {
+        const el = simplificar(bruto);
+        if (!el) return;
+        const q = nomeDoQuadro(indice(el.lat), indice(el.lng));
+        if (novos[q] && !novos[q].some(function (x) { return x.id === el.id; })) novos[q].push(el);
+      });
+      Object.keys(novos).forEach(function (q) { elementosOsm[q] = novos[q]; });
+      console.info("[Spoty] OpenStreetMap: " + brutos.length + " elementos em " + Math.round(performance.now() - inicio) + " ms");
+
+      // Guarda no banco para as próximas buscas (não precisa esperar)
+      fetch(ENDERECO_CACHE, {
+        method: "POST",
+        headers: { apikey: SUPABASE_CHAVE_PUBLICA, "Content-Type": "application/json" },
+        body: JSON.stringify({ quadros: novos })
+      }).catch(function (erro) { console.warn("[Spoty] Não foi possível guardar no cache", erro); });
+    }
+
+    const lista = [];
+    quadros.forEach(function (q) {
+      (elementosOsm[q] || []).forEach(function (el) {
+        const op = converterOsm(el);
+        if (op) lista.push(op);
+      });
+    });
+    return lista;
+  }
+
+  // ---------- Classificação dos dados do OpenStreetMap ----------
+
+  function etiquetasDeRua(tags) {
+    return Object.keys(tags)
+      .filter(function (k) { return /^parking:(lane:|condition:)?(both|left|right)(:|$)/.test(k); })
+      .map(function (k) { return k + "=" + tags[k]; })
+      .join(";");
+  }
+
+  function classificar(tags) {
     const texto = ((tags.name || "") + " " + (tags.operator || "") + " " + (tags.zone || "")).toLowerCase();
     const pareceZonaAzul = /zona azul|rotativ/.test(texto);
 
-    // Vaga na rua (rua com etiquetas parking:*)
     if (tags.highway) {
       const rua = etiquetasDeRua(tags);
       if (/=(no_parking|no_stopping|no|separate)(;|$)/.test(rua) && !/fee=|condition/.test(rua)) return null;
       if (/:fee=yes|condition[^=]*=ticket|condition[^=]*=disc|=ticket/.test(rua) || pareceZonaAzul) return "zona_azul";
       if (/:fee=no|condition[^=]*=free|=free/.test(rua)) return "gratuita";
-      return null; // vaga na rua sem informação de cobrança: não dá para afirmar nada
+      return null;
     }
 
-    // Estacionamento (amenity=parking)
     if (tags.access === "private" || tags.access === "no") return null;
-    if (pareceZonaAzul || tags.parking === "street_side" && tags.fee === "yes") return "zona_azul";
+    if (pareceZonaAzul || (tags.parking === "street_side" && tags.fee === "yes")) return "zona_azul";
     if (tags.fee === "no") return "gratuita";
     return "particular";
   }
 
-  function converterOsm(elemento) {
-    const tags = elemento.tags || {};
-    const categoria = classificarOsm(tags);
+  function converterOsm(el) {
+    const tags = el.tags || {};
+    const categoria = classificar(tags);
     if (!categoria) return null;
 
-    const lat = elemento.lat !== undefined ? elemento.lat : elemento.center && elemento.center.lat;
-    const lng = elemento.lon !== undefined ? elemento.lon : elemento.center && elemento.center.lon;
-    if (lat === undefined || lng === undefined) return null;
-
-    const ehRua = !!tags.highway;
     let nome = tags.name || null;
-    if (ehRua) {
-      nome = "Vagas na rua" + (tags.name ? " — " + tags.name : "");
-    } else if (!nome) {
-      nome = categoria === "gratuita" ? "Estacionamento gratuito" : "Estacionamento";
-    }
+    if (tags.highway) nome = "Vagas na rua" + (tags.name ? " — " + tags.name : "");
+    else if (!nome) nome = categoria === "gratuita" ? "Estacionamento gratuito" : "Estacionamento";
 
     let preco = null;
     if (categoria === "gratuita") preco = "Gratuito";
     else if (tags.charge) preco = tags.charge;
-    else if (categoria === "particular" && tags.fee === "yes") preco = "Pago (valor não informado)";
-    else if (categoria === "particular") preco = "Cobrança não informada";
     else if (categoria === "zona_azul") preco = "Rotativo pago — confira a placa";
+    else if (tags.fee === "yes") preco = "Pago (valor não informado)";
+    else preco = "Cobrança não informada";
 
-    const enderecoPartes = [tags["addr:street"], tags["addr:housenumber"]].filter(Boolean);
+    const endereco = [tags["addr:street"], tags["addr:housenumber"]].filter(Boolean).join(", ");
 
     return {
-      id: "osm-" + elemento.type + "-" + elemento.id,
+      id: "osm-" + el.id,
       categoria: categoria,
       fonte: "OpenStreetMap",
       nome: nome,
-      endereco: enderecoPartes.length ? enderecoPartes.join(", ") : null,
-      lat: lat,
-      lng: lng,
+      endereco: endereco || null,
+      lat: el.lat,
+      lng: el.lng,
       preco: preco,
-      horario: tags.opening_hours || tags["parking:condition:time_interval"] || null,
+      horario: tags.opening_hours || null,
       totalVagas: tags.capacity ? parseInt(tags.capacity, 10) || null : null,
       soClientes: tags.access === "customers"
     };
-  }
-
-  async function consultarServidor(servidor, consulta, sinal) {
-    const resposta = await fetch(servidor, {
-      method: "POST",
-      body: "data=" + encodeURIComponent(consulta),
-      headers: { "Content-Type": "application/x-www-form-urlencoded" },
-      signal: sinal
-    });
-    if (!resposta.ok) throw new Error(servidor + " respondeu " + resposta.status);
-    return resposta.json();
-  }
-
-  async function buscarOpenStreetMap(lat, lng, metros) {
-    const chave = lat.toFixed(4) + "," + lng.toFixed(4) + "," + metros;
-    if (cacheOsm[chave]) return cacheOsm[chave];
-
-    // Cancela a consulta anterior: o servidor público só aceita 2 consultas
-    // ao mesmo tempo por pessoa, e mudar o destino várias vezes seguidas
-    // fazia todas falharem.
-    if (controleOsm) controleOsm.abort();
-    const controle = new AbortController();
-    controleOsm = controle;
-    const tempoLimite = setTimeout(function () { controle.abort(); }, TEMPO_LIMITE_OSM);
-
-    const consulta = montarConsultaOverpass(lat, lng, metros);
-    let json;
-
-    try {
-      try {
-        json = await Promise.any([
-          consultarServidor(SERVIDORES_OVERPASS[0], consulta, controle.signal),
-          consultarServidor(SERVIDORES_OVERPASS[1], consulta, controle.signal)
-        ]);
-      } catch (erroDosDois) {
-        if (controle.signal.aborted) throw erroDosDois;
-        console.warn("[Spoty] OpenStreetMap: tentando servidor reserva", erroDosDois);
-        json = await consultarServidor(SERVIDORES_OVERPASS[2], consulta, controle.signal);
-      }
-    } finally {
-      clearTimeout(tempoLimite);
-    }
-
-    const lista = (json.elements || []).map(converterOsm).filter(Boolean);
-    console.info("[Spoty] OpenStreetMap: " + (json.elements || []).length + " elementos, " + lista.length + " opções úteis");
-    cacheOsm[chave] = lista;
-    return lista;
   }
 
   // ==========================================
@@ -340,37 +356,21 @@
   // ==========================================
 
   function textoDeVagas(op) {
-    if (op.vagasLivres !== undefined && op.vagasLivres !== null) {
-      return op.vagasLivres <= 0 ? "Lotado no momento" : op.vagasLivres + " de " + op.totalVagas + " vagas livres";
-    }
-    if (op.totalVagas) return op.totalVagas + " vagas (sem informação de ocupação)";
-    return null;
+    return op.totalVagas ? op.totalVagas + " vagas" : null;
   }
 
   function montarPopup(op) {
     const caixa = criar("div", "popup-vaga");
-
-    const selo = criar("span", "selo-categoria selo-" + op.categoria, CATEGORIAS[op.categoria].nome);
-    caixa.appendChild(selo);
+    caixa.appendChild(criar("span", "selo-categoria selo-" + op.categoria, CATEGORIAS[op.categoria].nome));
     caixa.appendChild(criar("strong", "popup-vaga-nome", op.nome));
     if (op.endereco) caixa.appendChild(criar("span", "popup-vaga-endereco", op.endereco));
-    if (op.distancia !== undefined) {
-      caixa.appendChild(criar("span", "popup-vaga-distancia", formatarDistancia(op.distancia) + " do destino"));
-    }
-
-    const vagas = textoDeVagas(op);
-    if (vagas) {
-      const classe = op.vagasLivres === undefined || op.vagasLivres === null
-        ? "popup-vaga-info"
-        : "popup-vaga-livres " + (op.vagasLivres <= 0 ? "popup-lotado" : op.vagasLivres / op.totalVagas <= 0.2 ? "popup-poucas" : "popup-livre");
-      caixa.appendChild(criar("p", classe, vagas));
-    }
+    caixa.appendChild(criar("span", "popup-vaga-distancia", formatarDistancia(op.distancia) + " do destino"));
+    if (textoDeVagas(op)) caixa.appendChild(criar("span", "popup-vaga-info", textoDeVagas(op)));
     if (op.preco) caixa.appendChild(criar("span", "popup-vaga-info", op.preco));
     if (op.horario) caixa.appendChild(criar("span", "popup-vaga-info", op.horario));
     if (op.soClientes) caixa.appendChild(criar("span", "popup-vaga-info", "Só para clientes do local"));
 
     let origem = "Fonte: " + op.fonte;
-    if (op.atualizadoEm) origem = "Informado pelo estacionamento " + tempoDesde(op.atualizadoEm);
     if (op.conferidoEm) origem = "Conferido pelo Spoty em " + new Date(op.conferidoEm + "T12:00:00").toLocaleDateString("pt-BR");
     caixa.appendChild(criar("small", "popup-vaga-atualizado", origem));
 
@@ -379,94 +379,35 @@
     rota.target = "_blank";
     rota.rel = "noopener";
     caixa.appendChild(rota);
-
     return caixa;
   }
 
-  function criarPino(op) {
-    let texto = CATEGORIAS[op.categoria].letra;
-    let extra = "";
-    if (op.vagasLivres !== undefined && op.vagasLivres !== null) {
-      texto = op.vagasLivres > 99 ? "99+" : String(op.vagasLivres);
-      if (op.vagasLivres <= 0) extra = " pino-esgotado";
-    }
-
+  function pinoDe(op) {
+    if (pinosPorId[op.id]) return pinosPorId[op.id];
     const icone = L.divIcon({
-      className: "pino-vaga pino-" + op.categoria + extra,
-      html: "<span><b>" + texto + "</b></span>",
+      className: "pino-vaga pino-" + op.categoria,
+      html: "<span><b>" + CATEGORIAS[op.categoria].letra + "</b></span>",
       iconSize: [36, 36],
       iconAnchor: [18, 36],
       popupAnchor: [0, -34]
     });
-
-    const pino = L.marker([op.lat, op.lng], {
+    pinosPorId[op.id] = L.marker([op.lat, op.lng], {
       icon: icone,
       title: op.nome,
       alt: CATEGORIAS[op.categoria].nome + ": " + op.nome
-    }).bindPopup(montarPopup(op));
-
-    pinosPorId[op.id] = pino;
-    return pino;
+    }).bindPopup(function () { return montarPopup(op); });
+    return pinosPorId[op.id];
   }
 
   // ==========================================
-  // MODO 1: SEM DESTINO (área visível do mapa)
-  // ==========================================
-
-  async function carregarVagasDaArea() {
-    if (destino) return;
-
-    if (mapaSpoty.getZoom() < ZOOM_MINIMO_PARA_BUSCAR) {
-      camadaVagas.clearLayers();
-      atualizarContador("Aproxime o mapa para ver as vagas");
-      return;
-    }
-
-    const minhaBusca = ++buscaAtual;
-    const area = mapaSpoty.getBounds();
-    atualizarContador("Procurando vagas...");
-
-    let lista;
-    try {
-      lista = await buscarEstacionamentosSpoty({
-        sul: area.getSouth(), norte: area.getNorth(), oeste: area.getWest(), leste: area.getEast()
-      });
-    } catch (erro) {
-      console.error("Erro ao carregar vagas:", erro);
-      if (minhaBusca === buscaAtual) atualizarContador("Não foi possível carregar as vagas");
-      return;
-    }
-
-    if (minhaBusca !== buscaAtual || destino) return;
-
-    camadaVagas.clearLayers();
-    lista.forEach(function (op) { criarPino(op).addTo(camadaVagas); });
-
-    if (lista.length === 0) {
-      atualizarContador("Escolha um destino para ver as vagas");
-    } else {
-      const comVaga = lista.filter(function (op) { return op.vagasLivres > 0; }).length;
-      atualizarContador(
-        lista.length + (lista.length === 1 ? " estacionamento" : " estacionamentos") + " · " + comVaga + " com vaga"
-      );
-    }
-  }
-
-  mapaSpoty.on("moveend", function () {
-    if (destino) return;
-    clearTimeout(esperaMovimento);
-    esperaMovimento = setTimeout(carregarVagasDaArea, 350);
-  });
-
-  // ==========================================
-  // MODO 2: COM DESTINO E RAIO
+  // BUSCA AO REDOR DO DESTINO
   // ==========================================
 
   function desenharDestinoERaio() {
     if (pinoDestino) pinoDestino.remove();
     if (circuloRaio) circuloRaio.remove();
 
-    // Tira o pino antigo do script.js (busca/GPS), o destino tem o seu próprio
+    // Tira o pino antigo do script.js (busca/GPS): o destino tem o seu próprio
     if (typeof marcadorSpoty !== "undefined" && marcadorSpoty) {
       marcadorSpoty.remove();
       marcadorSpoty = null;
@@ -482,17 +423,12 @@
       weight: 2,
       dashArray: "6 6",
       fillColor: "#0B1E33",
-      fillOpacity: 0.07,
+      fillOpacity: 0.05,
       interactive: false
     }).addTo(mapaSpoty);
 
     pinoDestino = L.marker([destino.lat, destino.lng], {
-      icon: L.divIcon({
-        className: "pino-destino",
-        html: "<span></span>",
-        iconSize: [26, 26],
-        iconAnchor: [13, 13]
-      }),
+      icon: L.divIcon({ className: "pino-destino", html: "<span></span>", iconSize: [26, 26], iconAnchor: [13, 13] }),
       title: "Destino: " + destino.nome,
       zIndexOffset: 1000
     }).addTo(mapaSpoty);
@@ -500,134 +436,135 @@
     mapaSpoty.fitBounds(circuloRaio.getBounds(), { padding: [16, 16] });
   }
 
-  async function buscarPertoDoDestino() {
-    const minhaBusca = ++buscaAtual;
-    const caixa = caixaDoRaio(destino.lat, destino.lng, raio);
+  // Espera um instante: vários toques seguidos = uma busca só
+  function agendarBusca() {
+    clearTimeout(esperaDestino);
+    if (controleOsm) controleOsm.abort();
+    resultados = [];
+    avisos = [];
+    carregandoOsm = true;
+    atualizarTela();
+    esperaDestino = setTimeout(buscarPertoDoDestino, 300);
+  }
 
-    camadaVagas.clearLayers();
-    atualizarContador("Procurando opções...");
-    mostrarCarregandoLista();
-
-    const [spoty, locais, osm] = await Promise.allSettled([
-      buscarEstacionamentosSpoty(caixa),
-      buscarLocaisPublicos(caixa),
-      buscarOpenStreetMap(destino.lat, destino.lng, raio)
-    ]);
-
-    if (minhaBusca !== buscaAtual) return;
-
-    const avisos = [];
-    if (spoty.status === "rejected") avisos.push("Os estacionamentos do Spoty não carregaram agora.");
-    if (osm.status === "rejected") {
-      console.warn("[Spoty] OpenStreetMap falhou:", osm.reason);
-      avisos.push({
-        texto: "O OpenStreetMap (fonte das vagas gratuitas, de Zona Azul e de vários estacionamentos) não respondeu agora.",
-        tentarDeNovo: true
-      });
-    }
-
-    const doSpoty = spoty.status === "fulfilled" ? spoty.value : [];
-    const conferidos = locais.status === "fulfilled" ? locais.value : [];
-    const doOsm = osm.status === "fulfilled" ? osm.value : [];
-
-    // Junta tudo, calcula a distância e fica só com o que está dentro do raio
-    const proprios = doSpoty.concat(conferidos);
-    const todos = proprios.concat(
-      // Ignora pontos do OpenStreetMap que já temos cadastrados (mesma categoria a menos de 40 m)
-      doOsm.filter(function (o) {
-        return !proprios.some(function (p) {
-          return p.categoria === o.categoria && distanciaEmMetros(p.lat, p.lng, o.lat, o.lng) < 40;
-        });
-      })
-    );
-
-    resultados = todos
+  function noRaio(lista) {
+    return lista
       .map(function (op) {
         op.distancia = distanciaEmMetros(destino.lat, destino.lng, op.lat, op.lng);
         return op;
       })
-      .filter(function (op) { return op.distancia <= raio; })
-      .sort(function (a, b) { return a.distancia - b.distancia; })
-      .slice(0, LIMITE_DE_PINOS);
-
-    resultados.forEach(function (op) { criarPino(op); });
-    aplicarFiltro(avisos);
+      .filter(function (op) { return op.distancia <= raio; });
   }
 
-  function aplicarFiltro(avisos) {
-    if (avisos) ultimosAvisos = avisos;
+  async function buscarPertoDoDestino() {
+    const minhaBusca = ++buscaAtual;
+    const controle = new AbortController();
+    controleOsm = controle;
+    const lat = destino.lat;
+    const lng = destino.lng;
+
+    // 1) Locais da equipe (rápido): aparece logo
+    const daEquipe = noRaio(await buscarLocaisDaEquipe(caixaDoRaio(lat, lng, raio)));
+    if (minhaBusca !== buscaAtual) return;
+    resultados = daEquipe;
+    atualizarTela();
+
+    // 2) OpenStreetMap (do banco, quando já guardado; senão, consulta)
+    try {
+      const doOsm = noRaio(await buscarOpenStreetMap(lat, lng, raio, controle.signal));
+      if (minhaBusca !== buscaAtual) return;
+      // Ignora pontos do OpenStreetMap que a equipe já cadastrou (mesmo tipo a menos de 40 m)
+      const novos = doOsm.filter(function (o) {
+        return !daEquipe.some(function (p) {
+          return p.categoria === o.categoria && distanciaEmMetros(p.lat, p.lng, o.lat, o.lng) < 40;
+        });
+      });
+      resultados = daEquipe.concat(novos);
+    } catch (erro) {
+      if (controle.signal.aborted || minhaBusca !== buscaAtual) return;
+      console.warn("[Spoty] OpenStreetMap falhou:", erro);
+      avisos = [{
+        texto: "O OpenStreetMap (fonte da maioria dos estacionamentos e vagas) não respondeu agora. Espere alguns segundos e tente de novo.",
+        tentarDeNovo: true
+      }];
+    }
+
+    carregandoOsm = false;
+    atualizarTela();
+  }
+
+  // ==========================================
+  // TELA: PINOS, CONTAGENS E LISTA
+  // ==========================================
+
+  function atualizarTela() {
+    if (!destino) return;
+
+    resultados.sort(function (a, b) { return a.distancia - b.distancia; });
+    if (resultados.length > LIMITE_DE_RESULTADOS) resultados = resultados.slice(0, LIMITE_DE_RESULTADOS);
+
+    const visiveis = resultados.filter(function (op) { return filtro === "todas" || op.categoria === filtro; });
+
     camadaVagas.clearLayers();
+    visiveis.forEach(function (op) { pinoDe(op).addTo(camadaVagas); });
 
-    const visiveis = resultados.filter(function (op) {
-      return filtro === "todas" || op.categoria === filtro;
-    });
-    visiveis.forEach(function (op) { pinosPorId[op.id].addTo(camadaVagas); });
-
-    // Contagem por categoria nos botões de filtro
-    const contar = function (cat) {
-      return resultados.filter(function (op) { return op.categoria === cat; }).length;
-    };
+    const contar = function (cat) { return resultados.filter(function (op) { return op.categoria === cat; }).length; };
     document.getElementById("contaTodas").textContent = resultados.length;
     document.getElementById("contaParticular").textContent = contar("particular");
     document.getElementById("contaZona_azul").textContent = contar("zona_azul");
     document.getElementById("contaGratuita").textContent = contar("gratuita");
 
-    atualizarContador(
-      resultados.length === 0
-        ? "Nenhuma opção até " + formatarRaio(raio)
-        : resultados.length + (resultados.length === 1 ? " opção" : " opções") + " até " + formatarRaio(raio)
-    );
+    const total = resultados.length + (resultados.length === 1 ? " opção" : " opções") + " até " + formatarRaio(raio);
+    if (carregandoOsm) {
+      atualizarContador(resultados.length ? total + " · buscando mais..." : "Procurando opções...");
+    } else {
+      atualizarContador(resultados.length ? total : "Nenhuma opção até " + formatarRaio(raio));
+    }
+    tituloResultados.textContent = resultados.length
+      ? total + " do destino"
+      : (carregandoOsm ? "Procurando opções perto do destino..." : "Nenhuma opção até " + formatarRaio(raio) + " do destino");
 
-    tituloResultados.textContent = resultados.length === 0
-      ? "Nenhuma opção até " + formatarRaio(raio) + " do destino"
-      : resultados.length + (resultados.length === 1 ? " opção" : " opções") + " até " + formatarRaio(raio) + " do destino";
-
-    montarLista(visiveis, ultimosAvisos);
+    montarLista(visiveis);
   }
 
-  // ==========================================
-  // LISTA DE RESULTADOS
-  // ==========================================
-
-  function mostrarCarregandoLista() {
-    secaoResultados.hidden = false;
-    listaResultados.innerHTML = "";
-    listaResultados.appendChild(criar("p", "resultados-vazio", "Procurando estacionamentos, Zona Azul e vagas gratuitas..."));
-  }
-
-  function montarLista(visiveis, avisos) {
+  function montarLista(visiveis) {
     secaoResultados.hidden = false;
     listaResultados.innerHTML = "";
 
     avisos.forEach(function (aviso) {
       const caixa = criar("div", "resultados-aviso");
-      caixa.appendChild(criar("span", "", typeof aviso === "string" ? aviso : aviso.texto));
+      caixa.appendChild(criar("span", "", aviso.texto));
       if (aviso.tentarDeNovo) {
         const botao = criar("button", "resultados-tentar", "Tentar de novo");
         botao.type = "button";
-        botao.addEventListener("click", function () {
-          if (destino) agendarBusca();
-        });
+        botao.addEventListener("click", function () { if (destino) agendarBusca(); });
         caixa.appendChild(botao);
       }
       listaResultados.appendChild(caixa);
     });
 
-    if (visiveis.length === 0) {
-      const vazio = criar("div", "resultados-vazio");
-      vazio.appendChild(criar("strong", "", resultados.length === 0
-        ? "Não encontramos opções dentro de " + formatarRaio(raio) + "."
-        : "Nenhuma opção desta categoria dentro de " + formatarRaio(raio) + "."));
-      vazio.appendChild(criar("span", "", raio < 5000
-        ? "Tente aumentar a distância máxima."
-        : "Os dados desta região ainda são poucos. Se você conhece um estacionamento aqui, ele pode se cadastrar no Spoty."));
-      listaResultados.appendChild(vazio);
+    visiveis.forEach(function (op) { listaResultados.appendChild(montarCartao(op)); });
+
+    if (carregandoOsm) {
+      const carregando = criar("div", "resultados-carregando");
+      carregando.appendChild(criar("span", "resultados-girando"));
+      carregando.appendChild(criar("span", "", visiveis.length
+        ? "Buscando mais opções no OpenStreetMap..."
+        : "Procurando estacionamentos, Zona Azul e vagas gratuitas..."));
+      listaResultados.appendChild(carregando);
       return;
     }
 
-    visiveis.forEach(function (op) {
-      listaResultados.appendChild(montarCartao(op));
-    });
+    if (visiveis.length === 0 && avisos.length === 0) {
+      const vazio = criar("div", "resultados-vazio");
+      vazio.appendChild(criar("strong", "", resultados.length === 0
+        ? "Não encontramos opções até " + formatarRaio(raio) + "."
+        : "Nenhuma opção deste tipo até " + formatarRaio(raio) + "."));
+      vazio.appendChild(criar("span", "", raio < RAIO_MAXIMO
+        ? "Tente aumentar a distância máxima."
+        : "Os dados desta região ainda são poucos."));
+      listaResultados.appendChild(vazio);
+    }
   }
 
   function montarCartao(op) {
@@ -645,19 +582,11 @@
     if (op.endereco) corpo.appendChild(criar("span", "resultado-endereco", op.endereco));
 
     const detalhes = criar("div", "resultado-detalhes");
-    const vagas = textoDeVagas(op);
-    if (vagas) {
-      const chip = criar("span", "resultado-chip", vagas);
-      if (op.vagasLivres !== undefined && op.vagasLivres !== null) {
-        chip.classList.add(op.vagasLivres <= 0 ? "chip-lotado" : "chip-livre");
-      }
-      detalhes.appendChild(chip);
-    }
+    if (textoDeVagas(op)) detalhes.appendChild(criar("span", "resultado-chip", textoDeVagas(op)));
     if (op.preco) detalhes.appendChild(criar("span", "resultado-chip", op.preco));
     if (op.horario) detalhes.appendChild(criar("span", "resultado-chip", op.horario));
     if (op.soClientes) detalhes.appendChild(criar("span", "resultado-chip", "Só clientes"));
     if (detalhes.children.length) corpo.appendChild(detalhes);
-
     corpo.appendChild(criar("small", "resultado-fonte", "Fonte: " + op.fonte));
 
     const acoes = criar("div", "resultado-acoes");
@@ -665,7 +594,7 @@
     verNoMapa.type = "button";
     verNoMapa.addEventListener("click", function () {
       mapaSpoty.flyTo([op.lat, op.lng], 17, { duration: 0.8 });
-      pinosPorId[op.id].openPopup();
+      pinoDe(op).openPopup();
       document.getElementById("vagas").scrollIntoView({ behavior: "smooth", block: "center" });
     });
     const rota = criar("a", "resultado-rota", "Como chegar");
@@ -688,28 +617,18 @@
   // Usada pela busca de endereço e pelo GPS (script.js) e pelo toque no mapa
   window.definirDestino = function (lat, lng, nome) {
     destino = { lat: lat, lng: lng, nome: nome || "Ponto escolhido no mapa" };
-
     destinoNome.textContent = destino.nome;
     destinoBarra.hidden = false;
     if (tituloMapa) tituloMapa.textContent = "Perto do destino";
     if (mapaDica) mapaDica.textContent = "Toque em outro ponto do mapa para mudar o destino.";
-
     desenharDestinoERaio();
     agendarBusca();
   };
 
-  // Espera um instante antes de consultar: se a pessoa tocar no mapa
-  // várias vezes seguidas, só o último destino é consultado.
-  function agendarBusca() {
-    clearTimeout(esperaDestino);
-    atualizarContador("Procurando opções...");
-    mostrarCarregandoLista();
-    esperaDestino = setTimeout(buscarPertoDoDestino, 500);
-  }
-
   function limparDestino() {
     destino = null;
     resultados = [];
+    avisos = [];
     buscaAtual++;
     clearTimeout(esperaDestino);
     if (controleOsm) controleOsm.abort();
@@ -717,11 +636,12 @@
     if (circuloRaio) circuloRaio.remove();
     pinoDestino = null;
     circuloRaio = null;
+    camadaVagas.clearLayers();
     destinoBarra.hidden = true;
     secaoResultados.hidden = true;
     if (tituloMapa) tituloMapa.textContent = "Vagas próximas";
     if (mapaDica) mapaDica.textContent = "Busque um endereço ou toque no mapa para escolher o seu destino.";
-    carregarVagasDaArea();
+    atualizarContador("Escolha um destino");
   }
 
   document.getElementById("destinoLimpar").addEventListener("click", limparDestino);
@@ -748,10 +668,14 @@
       .catch(function () { /* sem nome, tudo bem */ });
   });
 
-  // Escolha do raio: 100 m, 200 m, 500 m, 1 km ou "Personalizar"
+  // ==========================================
+  // DISTÂNCIA: 100 m, 200 m, 500 m, 1 km ou "Personalizar"
+  // ==========================================
+
   const painelPersonalizado = document.getElementById("raioPersonalizado");
   const deslizante = document.getElementById("raioDeslizante");
   const campoNumero = document.getElementById("raioNumero");
+  const botaoPersonalizar = document.getElementById("raioPersonalizadoBotao");
   let esperaRaio = null;
 
   function marcarBotaoRaio(botaoAtivo) {
@@ -784,14 +708,12 @@
       }
 
       painelPersonalizado.hidden = true;
-      document.getElementById("raioPersonalizadoBotao").textContent = "Personalizar";
+      botaoPersonalizar.textContent = "Personalizar";
       aplicarRaio(Number(botao.dataset.raio));
       if (!destino) mostrarToast("Agora escolha o destino: busque um endereço ou toque no mapa.");
     });
   });
 
-  // Mexer no controle deslizante ou digitar o número: atualiza na hora o
-  // texto e o círculo, e só busca de novo quando a pessoa para de mexer.
   function usarRaioPersonalizado(valor, origem) {
     let metros = Math.round(Number(valor) / 10) * 10;
     if (isNaN(metros)) return;
@@ -799,7 +721,7 @@
 
     if (origem !== deslizante) deslizante.value = metros;
     if (origem !== campoNumero) campoNumero.value = metros;
-    document.getElementById("raioPersonalizadoBotao").textContent = "Personalizar: " + formatarRaio(metros);
+    botaoPersonalizar.textContent = "Personalizar: " + formatarRaio(metros);
 
     clearTimeout(esperaRaio);
     esperaRaio = setTimeout(function () { aplicarRaio(metros); }, 400);
@@ -811,7 +733,10 @@
     if (e.key === "Enter") usarRaioPersonalizado(campoNumero.value, null);
   });
 
-  // Filtro por categoria
+  // ==========================================
+  // FILTRO POR CATEGORIA
+  // ==========================================
+
   botoesFiltro.forEach(function (botao) {
     botao.addEventListener("click", function () {
       filtro = botao.dataset.categoria;
@@ -820,20 +745,7 @@
         b.classList.toggle("ativo", ativo);
         b.setAttribute("aria-pressed", ativo ? "true" : "false");
       });
-      aplicarFiltro();
+      atualizarTela();
     });
   });
-
-  // ---------- Abrir o mapa num ponto vindo do link ----------
-  // Ex.: index.html?lat=-23.55&lng=-46.63 (usado pelo painel do dono, "Ver no mapa")
-  const parametros = new URLSearchParams(window.location.search);
-  const latLink = parseFloat(parametros.get("lat"));
-  const lngLink = parseFloat(parametros.get("lng"));
-
-  if (!isNaN(latLink) && !isNaN(lngLink)) {
-    mapaSpoty.setView([latLink, lngLink], ZOOM_PRECISO);
-    document.getElementById("vagas")?.scrollIntoView({ block: "center" });
-  }
-
-  carregarVagasDaArea();
 })();
