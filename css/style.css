@@ -1153,13 +1153,8 @@ input, textarea, select { font: inherit; color: inherit; }
 .feedback-nota button.ativa { color: var(--cat-particular); }
 .feedback-nota button:hover { background: var(--branco); }
 .feedback-acoes { display: flex; flex-wrap: wrap; align-items: center; gap: var(--e3); }
-.feedback-excluir {
-  margin-left: auto;
-  color: var(--erro);
-  font-size: var(--texto-sm);
-  font-weight: 600;
-}
-.feedback-excluir:hover { text-decoration: underline; }
+.feedback-botoes { display: flex; flex-wrap: wrap; align-items: center; gap: var(--e4); }
+.feedback-regras { margin-bottom: var(--e4); font-size: var(--texto-xs); color: var(--tinta-500); }
 
 
 /* =========================================================
@@ -1389,7 +1384,13 @@ input, textarea, select { font: inherit; color: inherit; }
 .conta-abas button:hover { color: var(--tinta-900); }
 .conta-abas button.ativo { background: var(--tinta-900); color: var(--branco); }
 
-.conta-conteudo { display: grid; gap: var(--e5); min-width: 0; }
+.conta-conteudo {
+  display: grid;
+  gap: var(--e5);
+  min-width: 0;
+  /* Quando o link leva direto a uma aba, deixa as abas visíveis abaixo do cabeçalho fixo */
+  scroll-margin-top: 150px;
+}
 .conta-cartao {
   padding: clamp(20px, 4vw, 32px);
   background: var(--branco);
@@ -1407,6 +1408,70 @@ input, textarea, select { font: inherit; color: inherit; }
 .conta-status-ok       { color: var(--verde-700); }
 .conta-status-erro     { color: var(--erro); }
 .conta-status-pendente { color: var(--alerta-texto); }
+/* Meus depoimentos */
+.meus-topo {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--e4);
+}
+.meus-carregando { color: var(--tinta-500); font-size: var(--texto-sm); }
+.meus-lista { display: grid; gap: var(--e3); list-style: none; padding: 0; margin: 0; }
+.meu-depoimento {
+  display: grid;
+  gap: var(--e2);
+  padding: var(--e5);
+  border: 1px solid var(--linha);
+  border-radius: var(--canto-md);
+  background: var(--nevoa);
+  min-width: 0;
+}
+.meu-depoimento.editando { background: var(--branco); border-color: var(--linha-forte); }
+.meu-depoimento-topo { display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--e2) var(--e4); }
+.meu-depoimento-nota { color: var(--cat-particular); letter-spacing: 2px; }
+.meu-depoimento-data { font-size: var(--texto-xs); color: var(--tinta-500); }
+.meu-depoimento-texto { color: var(--tinta-900); overflow-wrap: anywhere; }
+.meu-depoimento-cidade { font-size: var(--texto-sm); color: var(--tinta-500); }
+.meu-depoimento-acoes { display: flex; flex-wrap: wrap; align-items: center; gap: var(--e3); margin-top: var(--e1); }
+.meu-depoimento-excluir {
+  min-height: 40px;
+  padding: 0 var(--e2);
+  color: var(--erro);
+  font-size: var(--texto-sm);
+  font-weight: 600;
+}
+.meu-depoimento-excluir:hover { text-decoration: underline; }
+.meu-depoimento-confirmar {
+  display: grid;
+  gap: var(--e2);
+  padding: var(--e4);
+  border-radius: var(--canto-sm);
+  background: var(--erro-claro);
+  color: var(--tinta-900);
+  font-size: var(--texto-sm);
+}
+.btn-perigo {
+  border-radius: var(--canto-pilula);
+  background: var(--erro);
+  color: var(--branco);
+  font-weight: 600;
+}
+.btn-perigo:hover { background: #A52F2F; }
+.btn-perigo:disabled, .btn-principal:disabled { opacity: .6; cursor: wait; }
+.meu-depoimento-form { display: grid; gap: var(--e1); }
+.meu-depoimento-form .conta-status:empty { display: none; }
+.meus-vazio {
+  display: grid;
+  justify-items: center;
+  gap: var(--e4);
+  padding: var(--e8) var(--e4);
+  border: 1px dashed var(--linha-forte);
+  border-radius: var(--canto-lg);
+  text-align: center;
+  color: var(--tinta-500);
+}
+
 .conta-sair {
   justify-self: start;
   padding: var(--e2) 0;
@@ -1517,7 +1582,7 @@ input, textarea, select { font: inherit; color: inherit; }
   .search-box button { padding: 0 var(--e4); }
   .header-actions .btn-texto { padding: 0 var(--e2); }
   .conta-abas { width: 100%; }
-  .conta-abas button { flex: 1; padding: 0 var(--e2); font-size: var(--texto-xs); }
+  .conta-abas button { flex: 1; min-width: 0; padding: var(--e1) var(--e2); font-size: var(--texto-xs); line-height: 1.2; white-space: normal; }
   .conta-topo-conteudo { gap: var(--e4); }
   .conta-avatar { width: 64px; height: 64px; font-size: 1.25rem; }
   .depoimentos-section .secao-cabecalho-linha { flex-direction: column; align-items: flex-start; }
