@@ -1095,6 +1095,15 @@ input, textarea, select { font: inherit; color: inherit; }
   padding: var(--e2);
 }
 .depoimentos-janela::-webkit-scrollbar { display: none; }
+/* Com o giro automático, sem "encaixe": o movimento fica contínuo e
+   os cartões não pulam de lugar quando o mouse para em cima */
+.depoimentos-janela.com-giro {
+  scroll-snap-type: none;
+  /* As pontas esmaecem, para os cartões entrarem e saírem suavemente */
+  -webkit-mask-image: linear-gradient(90deg, transparent, #000 48px, #000 calc(100% - 48px), transparent);
+          mask-image: linear-gradient(90deg, transparent, #000 48px, #000 calc(100% - 48px), transparent);
+}
+.carrossel-pausa { font-size: .8rem; letter-spacing: -1px; }
 .depoimentos-trilho { display: flex; gap: var(--e4); }
 .depoimento {
   flex: 0 0 min(340px, 85%);
