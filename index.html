@@ -8,7 +8,7 @@
   <meta name="theme-color" content="#0B1E33">
   <link rel="icon" type="image/png" href="imagens/logo.png">
   <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
-  <link rel="stylesheet" href="css/style.css">
+  <link rel="stylesheet" href="css/style.css?v=3">
 </head>
 <body>
   <a class="pular-para-conteudo" href="#vagas">Pular para a busca</a>
@@ -179,21 +179,16 @@
 
     <!-- ===== Depoimentos ===== -->
     <section class="depoimentos-section" id="depoimentos" aria-labelledby="tituloDepoimentos">
-      <div class="secao-cabecalho secao-cabecalho-linha">
+      <div class="secao-cabecalho">
         <div>
           <h2 id="tituloDepoimentos">Quem já usou</h2>
           <p>Opiniões de motoristas que encontraram onde parar com o Spoty.</p>
-        </div>
-        <div class="carrossel-setas">
-          <button type="button" class="carrossel-seta" id="carrosselAnterior" aria-label="Depoimentos anteriores" hidden>‹</button>
-          <button type="button" class="carrossel-seta" id="carrosselProximo" aria-label="Próximos depoimentos" hidden>›</button>
-          <button type="button" class="carrossel-seta carrossel-pausa" id="carrosselPausa" aria-label="Pausar os depoimentos" aria-pressed="false" hidden>❚❚</button>
         </div>
       </div>
 
       <!-- Faixa de depoimentos: os cartões são criados pelo depoimentos.js -->
       <div class="depoimentos-carrossel" id="depoimentosCarrossel" role="region" aria-label="Depoimentos de usuários">
-        <div class="depoimentos-janela" tabindex="0">
+        <div class="depoimentos-janela">
           <div class="depoimentos-trilho" id="depoimentosTrilho"></div>
         </div>
       </div>
@@ -252,6 +247,6 @@
   <script src="scripts/script.js"></script>
   <script src="scripts/mapa-vagas.js"></script>
   <script src="scripts/sessao.js"></script>
-  <script src="scripts/depoimentos.js"></script>
+  <script src="scripts/depoimentos.js?v=3"></script>
 </body>
 </html>
