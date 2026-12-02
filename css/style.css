@@ -1070,21 +1070,6 @@ input, textarea, select { font: inherit; color: inherit; }
   padding-left: var(--margem);
   padding-right: var(--margem);
 }
-.carrossel-setas { display: flex; gap: var(--e2); }
-.carrossel-seta {
-  display: grid;
-  place-items: center;
-  width: 44px;
-  height: 44px;
-  border-radius: 50%;
-  border: 1px solid var(--linha-forte);
-  background: var(--branco);
-  font-size: 1.4rem;
-  line-height: 1;
-  color: var(--tinta-900);
-}
-.carrossel-seta:hover:not(:disabled) { border-color: var(--tinta-900); }
-.carrossel-seta:disabled { opacity: .35; cursor: default; }
 
 /* Faixa que rola para o lado, com "encaixe" em cada cartão */
 .depoimentos-janela {
@@ -1103,7 +1088,6 @@ input, textarea, select { font: inherit; color: inherit; }
   -webkit-mask-image: linear-gradient(90deg, transparent, #000 48px, #000 calc(100% - 48px), transparent);
           mask-image: linear-gradient(90deg, transparent, #000 48px, #000 calc(100% - 48px), transparent);
 }
-.carrossel-pausa { font-size: .8rem; letter-spacing: -1px; }
 .depoimentos-trilho { display: flex; gap: var(--e4); }
 .depoimento {
   flex: 0 0 min(340px, 85%);
