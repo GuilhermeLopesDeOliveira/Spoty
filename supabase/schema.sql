@@ -323,3 +323,127 @@ create table if not exists public.cache_osm (
   atualizado_em  timestamptz not null default now()
 );
 alter table public.cache_osm enable row level security;
+-- ----------------------------------------------------------
+-- 9. DEPOIMENTOS: VÁRIOS POR PESSOA + FILTRO DE CONTEÚDO
+-- ----------------------------------------------------------
+-- Cada pessoa pode publicar mais de um depoimento.
+alter table public.feedbacks drop constraint if exists feedbacks_user_id_key;
+alter table public.feedbacks add column if not exists atualizado_em timestamptz;
+create index if not exists feedbacks_usuario on public.feedbacks (user_id, created_at desc);
+
+-- Deixa o texto num formato fácil de comparar:
+-- minúsculas, sem acento, números/símbolos viram letras (p0rr4 -> porra),
+-- letras repetidas viram uma só (viaaado -> viado) e só sobram letras e espaços.
+create or replace function public.normalizar_texto(texto text)
+returns text
+language sql
+immutable
+set search_path = ''
+as $$
+  select trim(regexp_replace(regexp_replace(regexp_replace(
+    translate(lower(coalesce(texto, '')),
+      'áàâãäéèêëíìîïóòôõöúùûüçñ@4310$57!|',
+      'aaaaaeeeeiiiiooooouuuucnaaeioosstii'),
+    '[^a-z]+', ' ', 'g'),
+    '([a-z])\1+', '\1', 'g'),
+    '\s+', ' ', 'g'));
+$$;
+
+-- Termos que não podem aparecer nos depoimentos.
+-- A equipe pode incluir ou tirar termos pelo painel do Supabase
+-- (Table Editor > termos_bloqueados). O site não consegue ler esta tabela.
+create table if not exists public.termos_bloqueados (
+  termo      text primary key,
+  categoria  text not null default 'ofensa',
+  criado_em  timestamptz not null default now()
+);
+alter table public.termos_bloqueados enable row level security;
+
+insert into public.termos_bloqueados (termo, categoria) values
+  -- racismo
+  ('crioulo', 'racismo'), ('crioula', 'racismo'), ('tiziu', 'racismo'), ('tição', 'racismo'),
+  ('seu macaco', 'racismo'), ('sua macaca', 'racismo'), ('macaco imundo', 'racismo'),
+  ('picolé de asfalto', 'racismo'), ('cabelo de bombril', 'racismo'), ('cabelo de palha de aço', 'racismo'),
+  ('preto sujo', 'racismo'), ('preta suja', 'racismo'), ('negro sujo', 'racismo'), ('nego sujo', 'racismo'),
+  ('volta pra senzala', 'racismo'), ('lugar de preto', 'racismo'), ('serviço de preto', 'racismo'),
+  ('coisa de preto', 'racismo'), ('raça inferior', 'racismo'),
+  -- LGBTfobia
+  ('viado', 'lgbtfobia'), ('viadinho', 'lgbtfobia'), ('bichinha', 'lgbtfobia'), ('boiola', 'lgbtfobia'),
+  ('baitola', 'lgbtfobia'), ('sapatão', 'lgbtfobia'), ('sapatona', 'lgbtfobia'), ('traveco', 'lgbtfobia'),
+  ('traveca', 'lgbtfobia'), ('gayzista', 'lgbtfobia'),
+  -- xenofobia, preconceito de classe e capacitismo
+  ('nordestino burro', 'xenofobia'), ('baiano burro', 'xenofobia'), ('paraíba burro', 'xenofobia'),
+  ('favelado', 'preconceito'), ('retardado', 'capacitismo'), ('retardada', 'capacitismo'),
+  ('mongoloide', 'capacitismo'), ('aleijado', 'capacitismo'),
+  -- discurso de ódio
+  ('heil hitler', 'odio'), ('sieg heil', 'odio'), ('morte aos', 'odio'),
+  -- palavrões e ofensas
+  ('porra', 'palavrao'), ('caralho', 'palavrao'), ('puta', 'palavrao'), ('puto', 'palavrao'),
+  ('putaria', 'palavrao'), ('filho da puta', 'palavrao'), ('fdp', 'palavrao'), ('pqp', 'palavrao'),
+  ('vsf', 'palavrao'), ('vtnc', 'palavrao'), ('tnc', 'palavrao'), ('foder', 'palavrao'),
+  ('foda se', 'palavrao'), ('fodase', 'palavrao'), ('fodido', 'palavrao'), ('fudido', 'palavrao'),
+  ('merda', 'palavrao'), ('bosta', 'palavrao'), ('buceta', 'palavrao'), ('boceta', 'palavrao'),
+  ('cu', 'palavrao'), ('cuzão', 'palavrao'), ('arrombado', 'palavrao'), ('arrombada', 'palavrao'),
+  ('piroca', 'palavrao'), ('corno', 'palavrao'), ('vagabunda', 'palavrao'), ('vagabundo', 'palavrao'),
+  ('vadia', 'palavrao'), ('desgraçado', 'palavrao'), ('desgraçada', 'palavrao'), ('otário', 'palavrao'),
+  ('imbecil', 'palavrao'), ('babaca', 'palavrao')
+on conflict (termo) do nothing;
+
+-- Confere o depoimento antes de gravar (vale para quem publica pelo site
+-- ou direto pela API: não dá para pular). Mensagens começam com um código
+-- que o site traduz para um aviso amigável.
+create or replace function public.moderar_depoimento()
+returns trigger
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  texto text;
+  junto text;
+  letras text;
+  recentes integer;
+begin
+  texto := ' ' || normalizar_texto(coalesce(new.mensagem, '') || ' ' || coalesce(new.cidade, '')) || ' ';
+  junto := replace(texto, ' ', '');
+  -- Letras soltas viram uma palavra só: "f d p" -> "fdp", "m e r d a" -> "merda"
+  letras := regexp_replace(texto, '(\m[a-z]) (?=[a-z]\M)', '\1', 'g');
+
+  -- Palavras ou expressões bloqueadas (palavra inteira). Termos longos
+  -- também são procurados sem espaços, para pegar "c a r a l h o".
+  if exists (
+    select 1 from termos_bloqueados t
+    where position(' ' || normalizar_texto(t.termo) || ' ' in texto) > 0
+       or position(' ' || replace(normalizar_texto(t.termo), ' ', '') || ' ' in letras) > 0
+       or (length(replace(normalizar_texto(t.termo), ' ', '')) >= 6
+           and position(replace(normalizar_texto(t.termo), ' ', '') in junto) > 0)
+  ) then
+    raise exception 'CONTEUDO_BLOQUEADO: o depoimento tem palavras ofensivas ou preconceituosas.';
+  end if;
+
+  -- Links (evita propaganda e golpes)
+  if new.mensagem ~* '(https?://|www\.|[a-z0-9-]+\.(com|net|org|br|io|xyz|ly)(\W|$))' then
+    raise exception 'LINK_BLOQUEADO: depoimentos não podem ter links.';
+  end if;
+
+  -- Limite contra spam: até 5 depoimentos novos a cada 24 horas
+  if tg_op = 'INSERT' then
+    select count(*) into recentes from feedbacks
+    where user_id = new.user_id and created_at > now() - interval '24 hours';
+    if recentes >= 5 then
+      raise exception 'LIMITE_DIARIO: limite de 5 depoimentos por dia.';
+    end if;
+  else
+    new.atualizado_em := now();
+  end if;
+
+  return new;
+end;
+$$;
+
+drop trigger if exists depoimento_moderar on public.feedbacks;
+create trigger depoimento_moderar
+  before insert or update on public.feedbacks
+  for each row execute function public.moderar_depoimento();
+
+revoke execute on function public.moderar_depoimento() from public, anon, authenticated;

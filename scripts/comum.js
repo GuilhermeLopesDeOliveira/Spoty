@@ -181,3 +181,26 @@ if (document.readyState === "loading") {
 } else {
   montarRodape();
 }
+
+// ------------------------------------------
+// ERROS DOS DEPOIMENTOS (vindos do filtro do banco)
+// ------------------------------------------
+// O banco recusa depoimentos com palavras ofensivas, links ou acima do
+// limite diário. Aqui o código do erro vira uma mensagem clara.
+
+function mensagemDeErroDoDepoimento(erro) {
+  const texto = (erro && erro.message) || "";
+  if (texto.includes("CONTEUDO_BLOQUEADO")) {
+    return "Não publicamos textos com palavras ofensivas ou preconceituosas. Reescreva e tente de novo.";
+  }
+  if (texto.includes("LINK_BLOQUEADO")) {
+    return "Depoimentos não podem ter links ou endereços de sites. Tire o link e tente de novo.";
+  }
+  if (texto.includes("LIMITE_DIARIO")) {
+    return "Você já publicou 5 depoimentos hoje. Tente de novo amanhã.";
+  }
+  if (texto.includes("mensagem_check")) {
+    return "O depoimento precisa ter entre 10 e 280 caracteres.";
+  }
+  return "Não foi possível salvar agora. Tente de novo em instantes.";
+}

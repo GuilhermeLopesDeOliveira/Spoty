@@ -13,7 +13,8 @@ O projeto está em estado de MVP (*Minimum Viable Product*, ou Produto Mínimo V
 - **Lista de resultados** ordenada pela distância até o destino, com endereço, preço, horário e fonte do dado, e o botão **Como chegar**.
 - **Busca rápida:** os dados do OpenStreetMap ficam guardados no banco por região. A primeira busca numa região leva alguns segundos; as próximas saem na hora, para qualquer pessoa.
 - **Conta:** cadastro, login, recuperação de senha por e-mail e **Meu perfil** (abre ao tocar na foto), com as abas **Dados pessoais** e **Login e segurança** (troca de senha e e-mail sempre pedindo a senha atual). A busca funciona sem conta.
-- **Depoimentos** e **Fale conosco**.
+- **Depoimentos** (cada pessoa pode publicar vários, com filtro contra ofensas e links) e **Fale conosco**.
+- **Meus depoimentos**, em Meu perfil: editar ou excluir o que você publicou.
 
 ### De onde vêm os dados
 | Fonte | O que traz |
@@ -62,6 +63,7 @@ O visual segue o guia em [`docs/design-system.md`](docs/design-system.md). As co
 │   ├── cadastro.js / login.js / nova-senha.js
 │   ├── editar-informacoes.js  Meu perfil > Dados pessoais
 │   ├── seguranca.js           Meu perfil > Login e segurança
+│   ├── meus-depoimentos.js    Meu perfil > Meus depoimentos (editar e excluir)
 │   └── fale-conosco.js        Formulário de contato
 ├── docs/design-system.md      Guia de design: cores, fontes, espaços e componentes (site e app)
 ├── docs/kotlin/SpotyTheme.kt  O mesmo guia em forma de tema do Jetpack Compose
@@ -109,13 +111,16 @@ Abra a pasta no Visual Studio Code e use a extensão **Live Server** (botão "Go
   - **profiles:** cada pessoa só lê e edita o próprio perfil. O perfil é criado por um gatilho no cadastro.
   - **locais_publicos:** todos leem; só a equipe cadastra, pelo painel do Supabase.
   - **cache_osm:** só a função `vagas-osm` lê e grava.
-  - **feedbacks:** todos leem. Cada pessoa só mexe no próprio depoimento, e o nome exibido vem do perfil.
+  - **feedbacks:** todos leem. Cada pessoa publica quantos quiser (até 5 por dia) e só edita ou exclui os próprios. O nome exibido vem do perfil.
+  - **termos_bloqueados:** lista usada pelo filtro de depoimentos. O site não lê esta tabela; a equipe inclui ou tira termos pelo painel do Supabase (Table Editor).
+- **Filtro de depoimentos:** um gatilho no banco (`moderar_depoimento`) confere cada depoimento novo ou editado. Ele recusa termos da lista `termos_bloqueados` (também escritos com números, letras repetidas ou separadas, como "m3rd4" ou "c a r a l h o"), recusa links e limita a 5 depoimentos por dia por pessoa. Como roda no banco, não dá para pular o filtro chamando a API direto.
   - **contatos:** qualquer pessoa envia, mas ninguém lê pelo site (só pelo painel do Supabase).
 - Os textos dos usuários são inseridos na página com `textContent`, nunca com `innerHTML`, para evitar injeção de código.
 
 ## Limitações conhecidas
 
 - O Spoty não sabe se as vagas estão ocupadas no momento; mostra onde estacionar, com preço e horário quando disponíveis.
+- O filtro de depoimentos trabalha com uma lista de palavras: pega os casos comuns, mas não entende contexto. Ofensas escritas de outro jeito podem passar; quando isso acontecer, inclua o termo em `termos_bloqueados`.
 - Os termos de uso e a política de privacidade são textos de projeto acadêmico e precisam de revisão jurídica antes de qualquer uso real.
 - A busca de endereços usa o servidor público do Nominatim, que tem limite de uso. Para muitos acessos seria preciso um serviço próprio ou pago.
 

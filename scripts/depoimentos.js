@@ -24,7 +24,7 @@
   // ---------- Funções de apoio ----------
 
   function pegarIniciais(nome) {
-    const partes = nome.trim().split(/\s+/);
+    const partes = (nome || "Usuário Spoty").trim().split(/\s+/);
     if (partes.length === 1) {
       return partes[0].substring(0, 2).toUpperCase();
     }
@@ -33,7 +33,7 @@
 
   // "Marina Alves Souza" -> "Marina S." (protege a privacidade na página pública)
   function nomeParaExibir(nome) {
-    const partes = nome.trim().split(/\s+/);
+    const partes = (nome || "Usuário Spoty").trim().split(/\s+/);
     if (partes.length === 1) {
       return partes[0];
     }
@@ -145,25 +145,21 @@
     }
     montarCarrossel(depoimentosAtuais);
   }
-  // ---------- Formulário "Deixar meu depoimento" ----------
+  // ---------- Formulário "Escrever depoimento" ----------
+  // Cada pessoa pode publicar quantos depoimentos quiser (até 5 por dia).
+  // Para editar ou excluir, ela usa "Meus depoimentos", em Meu perfil.
+  // O banco confere cada texto e recusa palavras ofensivas e links.
   const botaoAbrir = document.getElementById("feedbackAbrir");
+  const linkMeus = document.getElementById("feedbackMeus");
   const form = document.getElementById("feedbackForm");
   const campoCidade = document.getElementById("feedbackCidade");
   const campoMensagem = document.getElementById("feedbackMensagem");
   const contador = document.getElementById("feedbackContador");
   const botaoCancelar = document.getElementById("feedbackCancelar");
-  const botaoExcluir = document.getElementById("feedbackExcluir");
   const botoesNota = document.querySelectorAll(".feedback-nota button");
   let notaEscolhida = 0;
   let usuarioAtual = null;
-  let jaTemDepoimento = false;
-  function avisar(mensagem) {
-    if (typeof mostrarToast === "function") {
-      mostrarToast(mensagem);
-    } else {
-      alert(mensagem);
-    }
-  }
+
   function marcarNota(nota) {
     notaEscolhida = nota;
     botoesNota.forEach(function (botao) {
@@ -172,43 +168,33 @@
       botao.setAttribute("aria-checked", valor === nota ? "true" : "false");
     });
   }
+
   function atualizarContador() {
     contador.textContent = campoMensagem.value.length + "/280";
   }
-  async function carregarMeuDepoimento() {
-    jaTemDepoimento = false;
-    if (!usuarioAtual) {
-      return;
-    }
-    const { data } = await supabaseClient
-      .from("feedbacks")
-      .select("cidade, nota, mensagem")
-      .eq("user_id", usuarioAtual.id)
-      .maybeSingle();
-    if (data) {
-      jaTemDepoimento = true;
-      campoCidade.value = data.cidade || "";
-      campoMensagem.value = data.mensagem;
-      marcarNota(data.nota);
-      atualizarContador();
-    }
-    botaoAbrir.textContent = jaTemDepoimento ? "Editar meu depoimento" : "Deixar meu depoimento";
-    botaoExcluir.hidden = !jaTemDepoimento;
+
+  function limparFormulario() {
+    form.reset();
+    marcarNota(0);
+    atualizarContador();
   }
+
   async function atualizarEstadoDoUsuario() {
     const { data: { session } } = await supabaseClient.auth.getSession();
     usuarioAtual = session ? session.user : null;
+
     if (!usuarioAtual) {
       form.hidden = true;
-      form.reset();
-      marcarNota(0);
-      atualizarContador();
-      botaoAbrir.textContent = "Entre para deixar seu depoimento";
-      botaoExcluir.hidden = true;
+      limparFormulario();
+      botaoAbrir.textContent = "Entre para escrever um depoimento";
+      if (linkMeus) linkMeus.hidden = true;
       return;
     }
-    await carregarMeuDepoimento();
+
+    botaoAbrir.textContent = "Escrever depoimento";
+    if (linkMeus) linkMeus.hidden = false;
   }
+
   if (botaoAbrir && form) {
     botaoAbrir.addEventListener("click", function () {
       if (!usuarioAtual) {
@@ -216,83 +202,75 @@
         return;
       }
       form.hidden = !form.hidden;
-      if (!form.hidden) {
-        campoMensagem.focus();
-      }
+      if (!form.hidden) campoMensagem.focus();
     });
+
     botoesNota.forEach(function (botao) {
       botao.addEventListener("click", function () {
         marcarNota(Number(botao.dataset.nota));
       });
     });
+
     campoMensagem.addEventListener("input", atualizarContador);
+
     botaoCancelar.addEventListener("click", function () {
+      limparFormulario();
       form.hidden = true;
     });
-    botaoExcluir.addEventListener("click", async function () {
-      if (!usuarioAtual || !confirm("Excluir seu depoimento?")) {
-        return;
-      }
-      const { error } = await supabaseClient
-        .from("feedbacks")
-        .delete()
-        .eq("user_id", usuarioAtual.id);
-      if (error) {
-        avisar("Não foi possível excluir agora. Tente novamente.");
-        return;
-      }
-      form.reset();
-      marcarNota(0);
-      atualizarContador();
-      form.hidden = true;
-      avisar("Depoimento excluído.");
-      await atualizarEstadoDoUsuario();
-      await carregarDepoimentos();
-    });
+
     form.addEventListener("submit", async function (event) {
       event.preventDefault();
+
       if (!usuarioAtual) {
         window.location.href = PAGINA_LOGIN;
         return;
       }
+
       const mensagem = campoMensagem.value.trim();
       const cidade = campoCidade.value.trim();
+
       if (notaEscolhida < 1) {
-        avisar("Escolha uma nota de 1 a 5 estrelas.");
+        mostrarToast("Escolha uma nota de 1 a 5 estrelas.");
         return;
       }
       if (mensagem.length < 10) {
-        avisar("Escreva pelo menos 10 caracteres no depoimento.");
+        mostrarToast("Escreva pelo menos 10 caracteres.");
+        campoMensagem.focus();
         return;
       }
+
       const botaoPublicar = form.querySelector("button[type='submit']");
       if (botaoPublicar) botaoPublicar.disabled = true;
+
       const { error } = await supabaseClient
         .from("feedbacks")
-        .upsert(
-          {
-            user_id: usuarioAtual.id,
-            nota: notaEscolhida,
-            mensagem: mensagem,
-            cidade: cidade === "" ? null : cidade
-          },
-          { onConflict: "user_id" }
-        );
+        .insert({
+          user_id: usuarioAtual.id,
+          nota: notaEscolhida,
+          mensagem: mensagem,
+          cidade: cidade === "" ? null : cidade
+        });
+
       if (botaoPublicar) botaoPublicar.disabled = false;
+
       if (error) {
-        console.error("Erro ao salvar depoimento:", error);
-        avisar("Não foi possível publicar seu depoimento agora.");
+        console.error("Erro ao publicar depoimento:", error);
+        mostrarToast(mensagemDeErroDoDepoimento(error));
+        if (/CONTEUDO_BLOQUEADO|LINK_BLOQUEADO/.test(error.message || "")) campoMensagem.focus();
         return;
       }
-      avisar("Obrigado! Seu depoimento foi publicado.");
+
+      limparFormulario();
       form.hidden = true;
-      await atualizarEstadoDoUsuario();
+      mostrarToast("Depoimento publicado. Obrigado!");
       await carregarDepoimentos();
     });
+
     supabaseClient.auth.onAuthStateChange(function () {
       setTimeout(atualizarEstadoDoUsuario, 0);
     });
     atualizarEstadoDoUsuario();
   }
+
   carregarDepoimentos();
 })();

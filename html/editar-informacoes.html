@@ -40,6 +40,7 @@
       <div class="conta-abas" role="tablist" aria-label="Meu perfil">
         <button type="button" role="tab" id="abaDados" aria-controls="painelDados" aria-selected="true" class="ativo">Dados pessoais</button>
         <button type="button" role="tab" id="abaSeguranca" aria-controls="seguranca" aria-selected="false">Login e segurança</button>
+        <button type="button" role="tab" id="abaDepoimentos" aria-controls="depoimentos" aria-selected="false">Meus depoimentos</button>
       </div>
 
       <div class="conta-conteudo" id="painelDados" role="tabpanel" aria-labelledby="abaDados">
@@ -158,6 +159,26 @@
         </div>
       </div>
 
+      <div class="conta-conteudo" id="depoimentos" role="tabpanel" aria-labelledby="abaDepoimentos" hidden>
+        <div class="conta-cartao">
+          <div class="conta-cartao-topo meus-topo">
+            <div>
+              <h2>Meus depoimentos</h2>
+              <p>Tudo o que você publicou sobre o Spoty. Edite ou exclua quando quiser.</p>
+            </div>
+            <a class="btn-secundario" href="../index.html#depoimentos" onclick="transicaoPagina(event, this.href)">Escrever novo</a>
+          </div>
+
+          <p class="meus-carregando" id="meusCarregando">Carregando seus depoimentos…</p>
+          <ul class="meus-lista" id="meusLista" hidden></ul>
+
+          <div class="meus-vazio" id="meusVazio" hidden>
+            <p>Você ainda não publicou nenhum depoimento.</p>
+            <a class="btn-principal" href="../index.html#depoimentos" onclick="transicaoPagina(event, this.href)">Escrever o primeiro</a>
+          </div>
+        </div>
+      </div>
+
       <button type="button" class="conta-sair" onclick="sairDaConta()">Sair da conta</button>
     </div>
   </main>
@@ -172,5 +193,6 @@
   <script src="../scripts/conta.js"></script>
   <script src="../scripts/editar-informacoes.js"></script>
   <script src="../scripts/seguranca.js"></script>
+  <script src="../scripts/meus-depoimentos.js"></script>
 </body>
 </html>

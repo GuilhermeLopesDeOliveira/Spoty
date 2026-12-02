@@ -199,7 +199,10 @@
 
       <!-- Deixar / editar o próprio depoimento -->
       <div class="feedback-area">
-        <button type="button" class="btn-secundario" id="feedbackAbrir">Deixar meu depoimento</button>
+        <div class="feedback-botoes">
+          <button type="button" class="btn-secundario" id="feedbackAbrir">Escrever depoimento</button>
+          <a class="btn-texto" id="feedbackMeus" href="html/editar-informacoes.html#depoimentos" onclick="transicaoPagina(event, this.href)" hidden>Meus depoimentos</a>
+        </div>
 
         <form id="feedbackForm" class="feedback-form" hidden>
           <div class="form-group">
@@ -224,10 +227,11 @@
             <small id="feedbackContador">0/280</small>
           </div>
 
+          <p class="feedback-regras">Textos com ofensas, preconceito ou links não são publicados.</p>
+
           <div class="feedback-acoes">
             <button type="submit" class="btn-principal">Publicar depoimento</button>
             <button type="button" class="btn-secundario" id="feedbackCancelar">Cancelar</button>
-            <button type="button" class="feedback-excluir" id="feedbackExcluir" hidden>Excluir meu depoimento</button>
           </div>
         </form>
       </div>
